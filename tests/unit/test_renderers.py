@@ -588,10 +588,10 @@ def test_client_render_produces_shell_and_nav(tag):
         assert label in html
     assert 'class="theme-toggle"' in html
     assert "JSON.parse(document.getElementById('report-data').textContent)" in html
-    # Module pages are gate-guarded client-side: at least two configured
-    # modules are required for the tab to show (#36 item 2).
+    # Module pages are gate-guarded client-side: at least one configured
+    # module is required for the tab to show (#36 item 2).
     assert "const MODULES = REPORT.modules || [];" in html
-    assert "const HAS_MODULES = SHOW_MODULES && MODULES.length >= 2;" in html
+    assert "const HAS_MODULES = SHOW_MODULES && MODULES.length >= 1;" in html
     assert "function moduleDetailHtml" in html
     assert "function renderModules" in html
 

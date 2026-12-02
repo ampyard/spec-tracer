@@ -2303,7 +2303,7 @@ _TEMPLATE_CLIENT_STR = """<!DOCTYPE html>
     document.getElementById('unlinked-root').innerHTML = renderUnlinked(REPORT.unlinkedTests || []);
 
     const MODULES = REPORT.modules || [];
-    const HAS_MODULES = SHOW_MODULES && MODULES.length >= 2;
+    const HAS_MODULES = SHOW_MODULES && MODULES.length >= 1;
     if (!HAS_MODULES) {
       document.querySelector('.app-nav a[data-route="/modules"]').classList.add('hidden');
       document.getElementById('page-modules').classList.add('hidden');

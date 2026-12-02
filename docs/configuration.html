@@ -198,7 +198,7 @@ spec-tracer --meta build=1234 --meta "run time=2026-10-16T10:00:00Z"</code></pre
           </tr>
           <tr>
             <td><code>render_mode</code></td><td>No</td>
-            <td>How the HTML report is rendered. <code>"server"</code> (default) — pages are fully rendered by Python at build time. <code>"client"</code> — the report JSON is embedded inline and a small script builds the same pages in the browser (including the per-module <code>#/modules</code> pages when the config registers two or more unit/integration modules). Any other value is a config error. See <a href="#render">Client-side rendering</a>.</td>
+            <td>How the HTML report is rendered. <code>"server"</code> (default) — pages are fully rendered by Python at build time. <code>"client"</code> — the report JSON is embedded inline and a small script builds the same pages in the browser (including the per-module <code>#/modules</code> pages when the config registers at least one unit/integration modules). Any other value is a config error. See <a href="#render">Client-side rendering</a>.</td>
           </tr>
           <tr>
             <td><code>error_on_failure</code></td><td>No</td>
@@ -219,8 +219,8 @@ spec-tracer --meta build=1234 --meta "run time=2026-10-16T10:00:00Z"</code></pre
           <tr>
             <td><code>ui.tabs</code></td><td>No</td>
             <td>Opt-in visibility of the optional tabs. Accepted boolean keys: <code>dashboard</code>,
-            <code>pyramid</code>, <code>modules</code> (client render mode only, and still needs two or more
-            modules), <code>failures</code>, <code>unlinked</code>. <strong>Every tab defaults to
+            <code>pyramid</code>, <code>modules</code> (client render mode only, and still needs at least one
+            module), <code>failures</code>, <code>unlinked</code>. <strong>Every tab defaults to
             <code>false</code></strong> &mdash; by default the report shows only Feature Breakdown, which is
             always shown. Set a key to <code>true</code> to enable that tab. The Dashboard's links to disabled
             tabs are suppressed. Landing page: Dashboard, else Test Pyramid, else Feature Breakdown.
@@ -386,7 +386,7 @@ spec-tracer --meta build=1234 --meta "run time=2026-10-16T10:00:00Z"</code></pre
     into the file, so it displays even with JavaScript disabled. With <code>"render_mode": "client"</code>
     the output file instead embeds the report JSON in a <code>&lt;script type="application/json"&gt;</code>
     block and a small script builds the same pages from it in the browser. Client mode is also where the
-    per-module pages appear: with two or more <code>unit</code>/<code>integration</code> module keys, a
+    per-module pages appear: with at least one <code>unit</code>/<code>integration</code> module keys, a
     <strong>Modules</strong> page (one card per module) and scoped <code>#/modules/&lt;key&gt;</code>
     trees are rendered. See the <a href="report.html#modules">report tour</a>.</p>
 

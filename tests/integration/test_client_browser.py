@@ -37,6 +37,8 @@ _SNAPSHOT_JS = """
     name: el.getAttribute('data-sort-name'),
     completion: el.getAttribute('data-sort-completion'),
     result: el.getAttribute('data-sort-result'),
+    pill: ((el.querySelector(':scope > summary .col-result .badge, :scope > .col-result .badge') || {}).textContent || '').trim(),
+    failedNote: ((el.querySelector(':scope > summary .result-failed, :scope > .result-failed') || {}).textContent || '').trim(),
     status: el.getAttribute('data-sort-status'),
     duration: el.getAttribute('data-sort-duration'),
   }));
@@ -130,6 +132,8 @@ def test_client_browser_render_matches_server_render(config, tmp_path, browser):
     assert client["moduleChips"] == server["moduleChips"]
     assert client["unlinkedRows"] == server["unlinkedRows"]
     assert len(client["rows"]) > 0, "client renderer built no tree rows"
+    # #result-labels: both renderers use the COMPLETE/FAILING/INCOMPLETE pills
+    assert {r["pill"] for r in client["rows"] if r["pill"]} <= {"COMPLETE", "FAILING", "INCOMPLETE"}
 
 
 def test_client_browser_module_pages_navigation(tmp_path, browser):

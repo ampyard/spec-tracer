@@ -326,19 +326,31 @@ def test_outcome_worst_case_across_results(tag):
             TestResult(layer="unit", name="f", status="failed"),
         ],
     )
-    assert _outcome(view)["cls"] == "failed"
+    assert _outcome(view)["cls"] == "failing"
+    assert _outcome(view)["word"] == "FAILING"
 
     view_skipped = _view_with(
         [RequiredLayer("unit")],
         [TestResult(layer="unit", name="s", status="skipped"), TestResult(layer="unit", name="p", status="passed")],
     )
-    assert _outcome(view_skipped)["cls"] == "skipped"
+    assert _outcome(view_skipped)["cls"] == "incomplete"
+
+    view_ok = _view_with([RequiredLayer("unit")], [TestResult(layer="unit", name="p", status="passed")])
+    assert _outcome(view_ok)["word"] == "COMPLETE"
+
+    view_unmet = _view_with(
+        [RequiredLayer("unit"), RequiredLayer("e2e")],
+        [TestResult(layer="unit", name="f", status="failed")],
+    )
+    assert _outcome(view_unmet)["word"] == "INCOMPLETE"
+    assert _outcome(view_unmet)["failed"] == 1
+    assert _outcome(view)["failed"] == 0  # FAILING shows no separate count
 
 
 @pytest.mark.parametrize("tag", ["@scenario:FC-014"])
 def test_outcome_skipped_when_no_results(tag):
     view = _view_with([RequiredLayer("e2e")], [])
-    assert _outcome(view)["cls"] == "skipped"
+    assert _outcome(view)["cls"] == "incomplete"
 
 
 @pytest.mark.parametrize("tag", ["@scenario:FC-014"])
@@ -366,7 +378,7 @@ def test_feature_completion_is_average_child_completion(tag):
 def test_feature_outcome_worst_across_feature_results(tag):
     a = _view_with([RequiredLayer("unit")], [TestResult(layer="unit", name="p", status="passed")])
     b = _view_with([RequiredLayer("unit")], [TestResult(layer="unit", name="f", status="failed")])
-    assert _feature_outcome([a, b])["cls"] == "failed"
+    assert _feature_outcome([a, b])["cls"] == "failing"
 
 
 @pytest.mark.parametrize("tag", ["@scenario:FC-014"])

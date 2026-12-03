@@ -160,6 +160,7 @@ Feature: User Login
 
 - Each scenario shows the full Gherkin Given/When/Then text.
 - Each scenario row shows declared layer requirements and their status (✓ covered, ✗ missing).
+- Feature and scenario rows show a Result pill: COMPLETE (all requirements met, all pass), FAILING (all requirements met, some fail), INCOMPLETE (requirements not all met or a result skipped; shows an "N failed" count when failures exist). Per-test rows keep passed/failed/skipped.
 - Each scenario row shows a per-layer accordion with pass/fail/skip counts and total duration.
 - Expand a layer pill to see individual test names, statuses, and expand failure stack traces.
 - **Tag filter:** A text input at the top of the matrix. Type a tag name and the matrix filters to show only matching scenarios. Client-side JavaScript — no page reload.

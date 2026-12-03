@@ -228,7 +228,7 @@
         <tbody>
           <tr><td><strong>Name</strong></td><td>Feature or scenario name. Scenario rows also carry the scenario id pill (e.g. <code>FC-002</code>) and, on result rows, the discovery module.</td></tr>
           <tr><td><strong>Completion</strong></td><td>A bar and a satisfied/declared fraction — green at 100%, amber below.</td></tr>
-          <tr><td><strong>Result</strong></td><td>Rolled-up pass/fail/skip status.</td></tr>
+          <tr><td><strong>Result</strong></td><td>Rolled-up status: <code>COMPLETE</code> (all requirements met, all results pass), <code>FAILING</code> (all requirements met, some results fail), or <code>INCOMPLETE</code> (requirements not all met, or a result was skipped). An <code>INCOMPLETE</code> row that also has failing results shows a small red “N failed” count beneath the pill, so a failure is never hidden behind a coverage gap. Only feature and scenario rows use these labels; individual test rows still show Passed / Failed / Skipped.</td></tr>
           <tr><td><strong>Declared</strong></td><td>How many <code>@require-*</code> pairs this row declares.</td></tr>
           <tr><td><strong>Actual</strong></td><td>How many test results actually linked. This can exceed <em>Declared</em> — three unit tests can link to a scenario that declares one unit requirement.</td></tr>
           <tr><td><strong>Duration</strong></td><td>Summed wall time of the linked results.</td></tr>

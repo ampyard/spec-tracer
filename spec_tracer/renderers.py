@@ -10,7 +10,7 @@ except ImportError:
     Environment = None
     Markup = None
 
-from spec_tracer.models import ScenarioView, TestResult, completion_fraction, completion_ratio, requirement_state, worst_outcome
+from spec_tracer.models import ScenarioView, TestResult, completion_fraction, completion_ratio, requirement_state
 
 LOGO_DATA_URI = ""
 
@@ -120,12 +120,28 @@ def _completion(view: ScenarioView) -> dict:
     }
 
 
+def _rollup_outcome(satisfied: int, total: int, results: list) -> dict:
+    """#result-labels: COMPLETE / FAILING / INCOMPLETE rollup pill.
+
+    INCOMPLETE: not every requirement is met (or a result was skipped).
+    FAILING: all requirements met but at least one linked result failed.
+    COMPLETE: all requirements met and every linked result passed.
+    """
+    if satisfied < total or any(r.status == "skipped" for r in results):
+        status = "incomplete"
+    elif any(r.status == "failed" for r in results):
+        status = "failing"
+    else:
+        status = "complete"
+    # #result-labels: INCOMPLETE keeps failures visible as a bare count.
+    failed = sum(1 for r in results if r.status == "failed") if status == "incomplete" else 0
+    return {"word": status.upper(), "cls": status, "status": status, "failed": failed}
+
+
 def _outcome(view: ScenarioView) -> dict:
-    """Result outcome pill for a scenario (worst-case across linked results)."""
-    status = worst_outcome(view)
-    cls = {"passed": "passed", "failed": "failed", "skipped": "skipped"}.get(status, "skipped")
-    word = {"passed": "Passed", "failed": "Failed", "skipped": "Skipped"}.get(status, "Skipped")
-    return {"word": word, "cls": cls, "status": status}
+    """Result pill for a scenario (#result-labels)."""
+    satisfied, total = completion_fraction(view)
+    return _rollup_outcome(satisfied, total, view.linked_results)
 
 
 def _scenario_id(view: ScenarioView) -> str:
@@ -171,15 +187,11 @@ def _feature_completion(feature_views: list) -> dict:
 
 
 def _feature_outcome(feature_views: list) -> dict:
-    """Feature-level rollup: worst outcome across all the feature's results."""
-    all_results = [r for v in feature_views for r in v.linked_results]
-    if not all_results:
-        return {"word": "Skipped", "cls": "skipped", "status": "skipped"}
-    rank = {"failed": 0, "skipped": 1, "passed": 2}
-    status = min((r.status for r in all_results), key=lambda s: rank.get(s, 0))
-    cls = {"passed": "passed", "failed": "failed", "skipped": "skipped"}.get(status, "skipped")
-    word = {"passed": "Passed", "failed": "Failed", "skipped": "Skipped"}.get(status, "Skipped")
-    return {"word": word, "cls": cls, "status": status}
+    """Feature-level rollup of the scenario result pills (#result-labels)."""
+    satisfied = sum(completion_fraction(v)[0] for v in feature_views)
+    total = sum(completion_fraction(v)[1] for v in feature_views)
+    results = [r for v in feature_views for r in v.linked_results]
+    return _rollup_outcome(satisfied, total, results)
 
 
 def _feature_status(feature_views: list) -> dict:
@@ -208,7 +220,7 @@ def _status_label(status: str) -> str:
 
 
 def _status_rank(status: str) -> int:
-    return {"passed": 2, "skipped": 1, "failed": 0}.get(status, 0)
+    return {"complete": 2, "passed": 2, "incomplete": 1, "skipped": 1, "failing": 0, "failed": 0}.get(status, 0)
 
 
 def _progress_band(pct: int) -> str:
@@ -528,6 +540,7 @@ _TEMPLATE_STR = """<html lang="en">
     .badge.incomplete { background: var(--danger-soft); color: var(--danger); }
     .badge.partial { background: var(--warning-soft); color: var(--warning); }
     .badge.incomplete { background: var(--warning-soft); color: var(--warning); }
+    .badge.failing { background: var(--danger-soft); color: var(--danger); }
     .badge.passed { background: var(--success-soft); color: var(--success); }
     .badge.failed { background: var(--danger-soft); color: var(--danger); }
     .badge.skipped { background: var(--warning-soft); color: var(--warning); }
@@ -626,6 +639,7 @@ _TEMPLATE_STR = """<html lang="en">
     .col-status .badge { display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: middle; }
     .col-completion { flex: 1 1 200px; min-width: 120px; display: flex; align-items: center; gap: 8px; }
     .col-result { flex: 0 0 100px; width: 100px; min-width: 0; overflow: hidden; }
+    .result-failed { display: block; font-size: 0.7rem; color: var(--danger); font-weight: 600; margin-top: 2px; }
     .col-result .badge { display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: middle; }
     .col-expected, .col-actual { flex: 0 0 90px; width: 90px; text-align: center; }
     .col-duration { flex: 0 0 100px; width: 100px; }
@@ -862,7 +876,7 @@ _TEMPLATE_STR = """<html lang="en">
               <summary>
                 <span class="col-name lvl-1"><span class="tree-caret"></span><span class="pill"><strong>Feature</strong></span><span class="name-text"><strong>{{ feature_name }}</strong></span></span>
                 <span class="col-completion">{{ _completion_bar(feature_completion) }}</span>
-                <span class="col-result"><span class="badge {{ feature_outcome.cls }}">{{ feature_outcome.word }}</span></span>
+                <span class="col-result"><span class="badge {{ feature_outcome.cls }}">{{ feature_outcome.word }}</span>{% if feature_outcome.failed %}<span class="result-failed">{{ feature_outcome.failed }} failed</span>{% endif %}</span>
                 <span class="col-expected">{{ feature_ns.expected }}</span>
                 <span class="col-actual">{{ feature_ns.actual }}</span>
                 <span class="col-duration">{{ format_duration(feature_ns.total) }}</span>
@@ -880,7 +894,7 @@ _TEMPLATE_STR = """<html lang="en">
                   <summary>
                     <span class="col-name lvl-2"><span class="tree-caret"></span><span class="pill"><strong>Scenario</strong></span>{% if sid %}<span class="pill scenario-id-pill" title="Scenario id">{{ sid }}</span>{% endif %}<span class="name-text">{{ view.scenario.name }}</span></span>
                     <span class="col-completion">{{ _completion_bar(scompletion) }}</span>
-                    <span class="col-result"><span class="badge {{ soutcome.cls }}">{{ soutcome.word }}</span></span>
+                    <span class="col-result"><span class="badge {{ soutcome.cls }}">{{ soutcome.word }}</span>{% if soutcome.failed %}<span class="result-failed">{{ soutcome.failed }} failed</span>{% endif %}</span>
                     <span class="col-expected">{{ scenario_expected }}</span>
                     <span class="col-actual">{{ scenario_actual }}</span>
                     <span class="col-duration">{{ format_duration(scenario_duration) }}</span>
@@ -1516,6 +1530,8 @@ _TEMPLATE_CLIENT_STR = """<!DOCTYPE html>
     .badge.complete { background: var(--success-soft); color: var(--success); }
     .badge.incomplete { background: var(--danger-soft); color: var(--danger); }
     .badge.partial { background: var(--warning-soft); color: var(--warning); }
+    .badge.incomplete { background: var(--warning-soft); color: var(--warning); }
+    .badge.failing { background: var(--danger-soft); color: var(--danger); }
     .badge.passed { background: var(--success-soft); color: var(--success); }
     .badge.failed { background: var(--danger-soft); color: var(--danger); }
     .badge.skipped { background: var(--warning-soft); color: var(--warning); }
@@ -1614,6 +1630,7 @@ _TEMPLATE_CLIENT_STR = """<!DOCTYPE html>
     .col-status .badge { display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: middle; }
     .col-completion { flex: 1 1 200px; min-width: 120px; display: flex; align-items: center; gap: 8px; }
     .col-result { flex: 0 0 100px; width: 100px; min-width: 0; overflow: hidden; }
+    .result-failed { display: block; font-size: 0.7rem; color: var(--danger); font-weight: 600; margin-top: 2px; }
     .col-result .badge { display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: middle; }
     .col-expected, .col-actual { flex: 0 0 90px; width: 90px; text-align: center; }
     .col-duration { flex: 0 0 100px; width: 100px; }
@@ -1855,7 +1872,8 @@ _TEMPLATE_CLIENT_STR = """<!DOCTYPE html>
     }
 
     function statusRank(s) {
-      return { passed: 2, skipped: 1, failed: 0 }[s] != null ? { passed: 2, skipped: 1, failed: 0 }[s] : 0;
+      const r = { complete: 2, passed: 2, incomplete: 1, skipped: 1, failing: 0, failed: 0 };
+      return r[s] != null ? r[s] : 0;
     }
 
     function statusLabel(s) {
@@ -1882,15 +1900,16 @@ _TEMPLATE_CLIENT_STR = """<!DOCTYPE html>
       };
     }
 
-    function outcome(results) {
+    function outcome(results, reqs) {
+      // #result-labels: COMPLETE / FAILING / INCOMPLETE
       results = results || [];
-      if (!results.length) return { word: 'Skipped', cls: 'skipped', status: 'skipped' };
-      const rank = { failed: 0, skipped: 1, passed: 2 };
-      let worst = results[0].status;
-      results.forEach(function (r) {
-        if ((rank[r.status] != null ? rank[r.status] : 0) < (rank[worst] != null ? rank[worst] : 0)) worst = r.status;
-      });
-      return { word: statusLabel(worst), cls: worst, status: worst };
+      const c = completion(reqs);
+      let status;
+      if (c.satisfied < c.total || results.some(function (r) { return r.status === 'skipped'; })) status = 'incomplete';
+      else if (results.some(function (r) { return r.status === 'failed'; })) status = 'failing';
+      else status = 'complete';
+      const failed = status === 'incomplete' ? results.filter(function (r) { return r.status === 'failed'; }).length : 0;
+      return { word: status.toUpperCase(), cls: status, status: status, failed: failed };
     }
 
     function featureCompletion(scenarios) {
@@ -1905,9 +1924,9 @@ _TEMPLATE_CLIENT_STR = """<!DOCTYPE html>
     }
 
     function featureOutcome(scenarios) {
-      let results = [];
-      scenarios.forEach(function (sc) { results = results.concat(sc.results || []); });
-      return outcome(results);
+      let results = [], reqs = [];
+      scenarios.forEach(function (sc) { results = results.concat(sc.results || []); reqs = reqs.concat(sc.requirements || []); });
+      return outcome(results, reqs);
     }
 
     function scenarioId(tags) {
@@ -1978,7 +1997,7 @@ _TEMPLATE_CLIENT_STR = """<!DOCTYPE html>
     function scenarioBlock(sc) {
       const sid = scenarioId(sc.tags);
       const c = completion(sc.requirements);
-      const o = outcome(sc.results);
+      const o = outcome(sc.results, sc.requirements);
       let dur = 0;
       (sc.results || []).forEach(function (r) { dur += r.duration || 0; });
       const comp = (sc.results && sc.results.length) ? 100 : 0;
@@ -1989,7 +2008,7 @@ _TEMPLATE_CLIENT_STR = """<!DOCTYPE html>
       if (sid) h += '<span class="pill scenario-id-pill" title="Scenario id">' + esc(sid) + '</span>';
       h += '<span class="name-text">' + esc(sc.name) + '</span></span>';
       h += '<span class="col-completion">' + completionBar(c) + '</span>';
-      h += '<span class="col-result"><span class="badge ' + o.cls + '">' + o.word + '</span></span>';
+      h += '<span class="col-result"><span class="badge ' + o.cls + '">' + o.word + '</span>' + (o.failed ? '<span class="result-failed">' + o.failed + ' failed</span>' : '') + '</span>';
       h += '<span class="col-expected">' + ((sc.requirements && sc.requirements.length) || 1) + '</span>';
       h += '<span class="col-actual">' + ((sc.results && sc.results.length) || 0) + '</span>';
       h += '<span class="col-duration">' + formatDuration(dur) + '</span>';
@@ -2032,7 +2051,7 @@ _TEMPLATE_CLIENT_STR = """<!DOCTYPE html>
         out += '<summary>';
         out += '<span class="col-name lvl-1"><span class="tree-caret"></span><span class="pill"><strong>Feature</strong></span><span class="name-text"><strong>' + esc(f.name) + '</strong></span></span>';
         out += '<span class="col-completion">' + completionBar(fc) + '</span>';
-        out += '<span class="col-result"><span class="badge ' + fo.cls + '">' + fo.word + '</span></span>';
+        out += '<span class="col-result"><span class="badge ' + fo.cls + '">' + fo.word + '</span>' + (fo.failed ? '<span class="result-failed">' + fo.failed + ' failed</span>' : '') + '</span>';
         out += '<span class="col-expected">' + expected + '</span>';
         out += '<span class="col-actual">' + actual + '</span>';
         out += '<span class="col-duration">' + formatDuration(dur) + '</span>';

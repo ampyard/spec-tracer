@@ -273,14 +273,18 @@
     <p>Each card has a <strong>single status</strong> at the top, using the same labels as the Feature
     Breakdown Result pill — <code>COMPLETE</code> (every declared requirement met, all results passed),
     <code>FAILING</code> (all met, but a linked result failed) or <code>INCOMPLETE</code> (a requirement is
-    unmet, or a result was skipped). A module that declares nothing shows <code>NO REQUIREMENTS</code>.</p>
+    unmet, or a result was skipped). It sits on its own line under the module name. A module that declares
+    nothing shows <code>NO REQUIREMENTS</code>.</p>
 
     <p>Below the status is one <strong>progress bar per declared layer</strong>. If module <code>a</code> has
     <code>@require-unit:a</code> on ten scenarios, <code>@require-integration:a</code> on three and
     <code>@require-e2e:a</code> on one, its card shows three bars — <em>N / 10 met</em> for unit,
     <em>N / 3 met</em> for integration, <em>N / 1 met</em> for E2E — and a layer the module never declares
     gets no bar. As everywhere else, "met" is presence-based: a failed-but-present result still fills its
-    requirement (failures are called out under the bar instead). Tests discovered under the module that
+    requirement (failures are called out under the bar instead). Each layer row also carries its own
+    colour-coded verdict — <code>COMPLETE</code>, <code>INCOMPLETE</code> or <code>FAILING</code>, by the same
+    rule, scoped to that layer — and the bar takes the verdict's colour, so a layer whose tests all pass but
+    which doesn't cover every declaration reads as incomplete (amber), not as a failure (red). Tests discovered under the module that
     link to no scenario are counted in a footer line.</p>
 
     <figure class="shot">

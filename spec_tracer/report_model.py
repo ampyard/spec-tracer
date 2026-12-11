@@ -239,7 +239,8 @@ def _modules(
     module *declares* (``@require-<layer>:<module>``), each with how many
     declarations are needed (``required``) and how many are met by a linked
     result of that layer + module (``met``, presence-based like the feature
-    tree). ``status`` is the single COMPLETE / FAILING / INCOMPLETE rollup
+    tree). Each layer also carries its own ``status``; the card ``status`` is the
+    single COMPLETE / FAILING / INCOMPLETE rollup
     (same rule as the tree's Result pill, #result-labels), or ``none`` when the
     module declares nothing.
     """
@@ -266,6 +267,9 @@ def _modules(
             layers.append(
                 {
                     "layer": layer,
+                    # Same COMPLETE/FAILING/INCOMPLETE rule as the card status,
+                    # scoped to this layer's requirements and results.
+                    "status": _rollup_outcome(met, len(reqs), layer_results)["status"],
                     "required": len(reqs),
                     "met": met,
                     "failed": sum(1 for r in layer_results if r.status == "failed"),

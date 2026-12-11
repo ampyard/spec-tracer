@@ -514,6 +514,11 @@ def test_modules_card_reports_required_and_met_per_declared_layer(tag):
     assert (by_layer["integration"]["required"], by_layer["integration"]["met"]) == (1, 1)
     assert (by_layer["e2e"]["required"], by_layer["e2e"]["met"]) == (1, 0)
     assert card["status"] == "incomplete"
+    # Each layer carries its own verdict: unit and e2e have unmet declarations,
+    # integration is fully met by a passing result.
+    assert {l["layer"]: l["status"] for l in card["layers"]} == {
+        "unit": "incomplete", "integration": "complete", "e2e": "incomplete",
+    }
 
 
 @pytest.mark.parametrize("tag", ["@scenario:FC-018"])
@@ -566,6 +571,7 @@ def test_modules_status_failing_when_met_but_result_failed(tag):
     # A failed-but-present result still fills the requirement (presence-based).
     assert card["layers"][0]["met"] == 1
     assert card["layers"][0]["failed"] == 1
+    assert card["layers"][0]["status"] == "failing"
     assert card["status"] == "failing"
 
 
@@ -587,6 +593,29 @@ def test_modules_status_incomplete_when_unmet_and_failures_stay_visible(tag):
     card = report["modules"][0]
     assert card["status"] == "incomplete"
     assert card["failed"] == 1
+
+
+@pytest.mark.parametrize("tag", ["@scenario:FC-018"])
+def test_modules_layer_incomplete_not_failing_when_results_present_and_passing(tag):
+    """Tests exist and pass, but not every declaration is covered: that layer is
+    INCOMPLETE, never FAILING, and shows no failures."""
+    config = {"features": ["./features"], "output": "./out.html", "unit": {"auth": ["./u.xml"]}}
+    views = [
+        _view(
+            "F",
+            "S1",
+            required_layers=[RequiredLayer("unit", module="auth")],
+            results=[TestResult(layer="unit", name="a1", module="auth")],
+        ),
+        _view("F", "S2", required_layers=[RequiredLayer("unit", module="auth")], results=[]),
+    ]
+
+    report = _build(views, config=config)
+
+    layer = report["modules"][0]["layers"][0]
+    assert (layer["met"], layer["required"]) == (1, 2)
+    assert layer["failed"] == 0
+    assert layer["status"] == "incomplete"
 
 
 @pytest.mark.parametrize("tag", ["@scenario:FC-018"])

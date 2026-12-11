@@ -259,9 +259,14 @@
                         "description": "Only the layers the module declares, in unit, integration, e2e order.",
                         "items": {
                             "type": "object",
-                            "required": ["layer", "required", "met", "failed", "skipped"],
+                            "required": ["layer", "status", "required", "met", "failed", "skipped"],
                             "properties": {
                                 "layer": { "$ref": "#/definitions/layer" },
+                                "status": {
+                                    "type": "string",
+                                    "description": "Verdict for this layer alone, same rule as the card status: incomplete if a declaration is unmet or a result was skipped, failing if all are met but a result failed, else complete.",
+                                    "enum": ["complete", "failing", "incomplete"]
+                                },
                                 "required": { "type": "integer", "minimum": 1 },
                                 "met": { "type": "integer", "minimum": 0 },
                                 "failed": { "type": "integer", "minimum": 0 },

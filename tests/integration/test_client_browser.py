@@ -206,17 +206,22 @@ def test_client_browser_module_pages_navigation(tmp_path, browser):
         .find(c => c.querySelector('.module-card-title').textContent.trim() === 'parsers');
       return {
         status: card.querySelector('.badge').textContent.trim(),
+        statusOnOwnLine: card.querySelector('.badge').getBoundingClientRect().top
+          >= card.querySelector('.module-card-title').getBoundingClientRect().bottom,
         layers: [...card.querySelectorAll('.module-layer')].map(l => ({
           layer: l.dataset.layer,
           count: l.querySelector('.module-layer-count').textContent.trim(),
+          verdict: l.querySelector('.module-layer-verdict').textContent.trim(),
           bars: l.querySelectorAll('.stat-bar').length,
         })),
       };
     }"""
     )
     assert parsers["status"] in {"COMPLETE", "FAILING", "INCOMPLETE", "NO REQUIREMENTS"}
+    assert parsers["statusOnOwnLine"], "status pill should sit below the module name"
     assert parsers["layers"], "parsers should show a progress bar for each declared layer"
     assert all(l["bars"] == 1 and "met" in l["count"] for l in parsers["layers"])
+    assert all(l["verdict"] in {"COMPLETE", "FAILING", "INCOMPLETE"} for l in parsers["layers"])
 
     page.click("#module-list-root .module-card")
     assert page.url.endswith("#/modules"), "clicking a card must not navigate"

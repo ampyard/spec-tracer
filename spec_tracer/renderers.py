@@ -279,13 +279,17 @@ _TEMPLATE_CLIENT_STR = """<!DOCTYPE html>
     .health-link { display: inline-block; margin-top: 10px; font-size: 0.82rem; font-weight: 600; color: var(--primary); text-decoration: none; }
     .health-link:hover { text-decoration: underline; }
     .module-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; margin-top: 16px; }
-    .module-card { padding: 20px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface-alt); }
-    .module-card-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 14px; }
-    .module-card-title { font-weight: 700; font-size: 1rem; color: var(--text); font-family: ui-monospace, SFMono-Regular, monospace; }
+    .module-card { min-width: 0; padding: 20px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface-alt); }
+    .module-card-head { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; margin-bottom: 14px; min-width: 0; }
+    .module-card-title { font-weight: 700; font-size: 1rem; color: var(--text); font-family: ui-monospace, SFMono-Regular, monospace; max-width: 100%; overflow-wrap: anywhere; }
     .module-layer { margin-top: 12px; }
-    .module-layer-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 0.8rem; color: var(--text-soft); }
+    .module-layer-head { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; font-size: 0.8rem; color: var(--text-soft); }
     .module-layer-name { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text); }
-    .module-layer-count { font-variant-numeric: tabular-nums; }
+    .module-layer-verdict { font-size: 0.72rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }
+    .module-layer-verdict.complete { color: var(--success); }
+    .module-layer-verdict.incomplete { color: var(--warning); }
+    .module-layer-verdict.failing { color: var(--danger); }
+    .module-layer-count { margin-left: auto; font-variant-numeric: tabular-nums; white-space: nowrap; }
     .module-layer-count strong { color: var(--text); }
     .module-layer .stat-bar { margin: 6px 0 0; }
     .module-layer-note { font-size: 0.72rem; font-weight: 600; margin-top: 4px; }
@@ -869,9 +873,11 @@ _TEMPLATE_CLIENT_STR = """<!DOCTYPE html>
           h += '<div class="module-layer" data-layer="' + esc(l.layer) + '">';
           h += '<div class="module-layer-head">';
           h += '<span class="module-layer-name"><span class="tier-dot ' + esc(l.layer) + '"></span>' + esc(l.layer) + '</span>';
+          h += '<span class="module-layer-verdict ' + esc(l.status) + '">' + esc(String(l.status).toUpperCase()) + '</span>';
           h += '<span class="module-layer-count"><strong>' + l.met + '</strong> / ' + l.required + ' met</span>';
           h += '</div>';
-          h += '<div class="stat-bar"><div class="bar-fill ' + progressBand(pct) + '" style="width: ' + pct + '%;"></div></div>';
+          const barClass = { complete: 'good', incomplete: 'warn', failing: 'bad' }[l.status] || 'warn';
+          h += '<div class="stat-bar"><div class="bar-fill ' + barClass + '" style="width: ' + pct + '%;"></div></div>';
           if (l.failed) h += '<div class="module-layer-note failed">' + l.failed + ' failed</div>';
           if (l.skipped) h += '<div class="module-layer-note skipped">' + l.skipped + ' skipped</div>';
           h += '</div>';

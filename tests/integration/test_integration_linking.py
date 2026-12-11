@@ -4,7 +4,7 @@ import sys
 
 import pytest
 
-from conftest import run_tool
+from conftest import completion, load_report, run_tool, scenario_results, scenarios
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -20,13 +20,12 @@ def test_cli_links_integration_results(tag):
     assert result.returncode == 0, result.stderr
     assert OUTPUT.exists()
 
-    content = OUTPUT.read_text(encoding="utf-8")
-    assert "Overview" in content
-    assert "Report shows integration coverage" in content
-    assert "<strong>0/1</strong>" in content
-    assert "scenarios fully matched" in content
-    assert "<strong>integration</strong>" in content
-    assert "@scenario:FC-003" in content
+    report = load_report(OUTPUT)
+    assert [sc["name"] for sc in scenarios(report)] == ["Report shows integration coverage"]
+    assert completion(report) == (0, 1)
+    results = scenario_results(report)
+    assert {r["layer"] for r in results} == {"integration"}
+    assert any("@scenario:FC-003" in r["name"] for r in results)
 
 
 @pytest.mark.parametrize("tag", ["@scenario:FC-003"])
@@ -55,5 +54,4 @@ def test_report_includes_integration_layer_from_pytest_junit(tag, tmp_path):
     report_result = run_tool(FEATURES, report_path, integration=xml_path)
 
     assert report_result.returncode == 0, report_result.stderr
-    content = report_path.read_text(encoding="utf-8")
-    assert "<strong>integration</strong>" in content
+    assert {r["layer"] for r in scenario_results(load_report(report_path))} == {"integration"}

@@ -497,7 +497,6 @@ version = "1.1.0"
 source = { editable = "." }
 dependencies = [
     { name = "behave-modern-html-report" },
-    { name = "jinja2" },
     { name = "pytest-html" },
 ]
 
@@ -512,7 +511,6 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "behave-modern-html-report", specifier = ">=2.2.2" },
-    { name = "jinja2", specifier = ">=3.1" },
     { name = "pytest-html", specifier = ">=4.2.0" },
 ]
 

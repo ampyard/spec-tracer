@@ -6,9 +6,8 @@ Feature: Edge Cases
     And a unit JUnit XML result tagged "@FC-EDGE-001"
     When I run the tool with --features, --unit, and --output
     Then the exit code should be 0
-    And the report should contain "<strong>0/2</strong>"
-    And the report should contain "scenarios fully matched"
-    And the report should contain "<strong>unit</strong>"
+    And the report should show 0 of 2 scenarios fully matched
+    And the report should link a "unit" result to a scenario
 
   @id:FC-EDGE-002 @require-e2e:linker
   Scenario: One test tag links to multiple scenarios sharing that tag
@@ -16,8 +15,7 @@ Feature: Edge Cases
     And a unit JUnit XML result tagged "@FC-EDGE-002"
     When I run the tool with --features, --unit, and --output
     Then the exit code should be 0
-    And the report should contain "<strong>0/2</strong>"
-    And the report should contain "scenarios fully matched"
+    And the report should show 0 of 2 scenarios fully matched
 
   @id:FC-EDGE-003 @require-e2e:linker
   Scenario: Tags on the Feature line are not inherited by scenarios
@@ -25,9 +23,8 @@ Feature: Edge Cases
     And a unit JUnit XML result tagged "@FC-EDGE-003"
     When I run the tool with --features, --unit, and --output
     Then the exit code should be 0
-    And the report should contain "<strong>0/1</strong>"
-    And the report should contain "scenarios fully matched"
-    And the report should contain "<strong>unit</strong>"
+    And the report should show 0 of 1 scenarios fully matched
+    And the report should link a "unit" result to a scenario
 
   @id:FC-EDGE-004 @require-e2e:linker
   Scenario: Scenario with no matching test results shows as untested
@@ -35,8 +32,7 @@ Feature: Edge Cases
     And a unit JUnit XML result tagged "@FC-EDGE-004"
     When I run the tool with --features, --unit, and --output
     Then the exit code should be 0
-    And the report should contain "<strong>0/1</strong>"
-    And the report should contain "scenarios fully matched"
+    And the report should show 0 of 1 scenarios fully matched
     And the report should list the unlinked test "test_unrelated_@OTHER-999"
 
   @id:FC-EDGE-004b @require-e2e:linker
@@ -54,8 +50,7 @@ Feature: Edge Cases
     And a unit JUnit XML result tagged "@FC-EDGE-005"
     When I run the tool with --features, --unit, and --output
     Then the exit code should be 0
-    And the report should contain "<strong>0/1</strong>"
-    And the report should contain "scenarios fully matched"
+    And the report should show 0 of 1 scenarios fully matched
 
   @id:FC-EDGE-006 @require-e2e:parsers
   Scenario: Malformed JUnit XML aborts with a non-zero exit code
@@ -71,4 +66,4 @@ Feature: Edge Cases
     When I run the tool with --features, --e2e, and --output
     Then the exit code should be 0
     And the report should contain "Basic DuckDuckGo Search"
-    And the report should contain "1 failed"
+    And the report should include a "failed" test result

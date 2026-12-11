@@ -76,15 +76,6 @@ def test_layer_stats_empty_views_returns_empty_list(tag):
 
 
 @pytest.mark.parametrize("tag", ["@scenario:FC-008"])
-def test_feature_breakdown_sorted_by_feature_name(tag):
-    views = [_view("Zebra", "S1"), _view("Alpha", "S2")]
-
-    breakdown = ReportAggregator.feature_breakdown(views)
-
-    assert [b["name"] for b in breakdown] == ["Alpha", "Zebra"]
-
-
-@pytest.mark.parametrize("tag", ["@scenario:FC-008"])
 def test_health_checks_flags_inverted_pyramid(tag):
     views = [
         _view("F", "S1", [TestResult(layer="e2e", name="e1")]),
@@ -327,33 +318,6 @@ def test_health_checks_unlinked_entry_fails_when_many(tag):
     assert health["unlinked"]["value"] == "5"
 
 
-@pytest.mark.parametrize("tag", ["@scenario:FC-009"])
-def test_failure_breakdown_groups_failed_results_by_feature_and_scenario(tag):
-    passing = TestResult(layer="unit", name="p1", status="passed")
-    failing = TestResult(layer="unit", name="f1", status="failed")
-    views = [
-        _view("Alpha", "S1", [passing]),
-        _view("Alpha", "S2", [failing]),
-        _view("Zebra", "S3", [failing]),
-    ]
-
-    breakdown = ReportAggregator.failure_breakdown(views)
-
-    assert [b["name"] for b in breakdown] == ["Alpha", "Zebra"]
-    alpha = breakdown[0]
-    assert alpha["failed_count"] == 1
-    assert len(alpha["scenarios"]) == 1
-    assert alpha["scenarios"][0]["view"].scenario.name == "S2"
-    assert alpha["scenarios"][0]["failed_results"] == [failing]
-
-
-@pytest.mark.parametrize("tag", ["@scenario:FC-009"])
-def test_failure_breakdown_empty_when_no_failures(tag):
-    views = [_view("F", "S1", [TestResult(layer="unit", name="p1", status="passed")])]
-
-    assert ReportAggregator.failure_breakdown(views) == []
-
-
 @pytest.mark.parametrize("tag", ["@scenario:FC-014"])
 def test_completion_stats_presence_based_not_link_count(tag):
     # Scenario declares @require-e2e (parser injects it when none declared).
@@ -469,13 +433,3 @@ def test_health_checks_unconfigured_modules_entry_fails_when_nonzero(tag):
 
     assert health["unconfigured_modules"]["status"] == "fail"
     assert health["unconfigured_modules"]["value"] == "1"
-
-
-@pytest.mark.parametrize("tag", ["@scenario:FC-014"])
-def test_feature_breakdown_uses_average_completion(tag):
-    a = _view("F", "S1", [TestResult(layer="e2e", name="e1", status="passed")], required_layers=[RequiredLayer("e2e")])
-    b = _view("F", "S2", [], required_layers=[RequiredLayer("e2e")])
-    breakdown = ReportAggregator.feature_breakdown([a, b])
-    assert breakdown[0]["completion_pct"] == 50
-    assert breakdown[0]["satisfied"] == 1
-    assert breakdown[0]["required"] == 2

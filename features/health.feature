@@ -7,11 +7,10 @@ Feature: Health Signals
     And the unit result is scoped to module "renderers"
     When I run the tool with --features, --unit, and --output
     Then the exit code should be 0
-    And the report should contain "<strong>0/1</strong>"
-    And the report should contain "scenarios fully matched"
+    And the report should show 0 of 1 scenarios fully matched
     And the report should contain "Required"
-    And the report should contain "required-chip ok"
-    And the report should contain "required-chip missing"
+    And the report should show a requirement that is "ok"
+    And the report should show a requirement that is "missing"
 
   @id:FC-011 @require-unit:cli @require-e2e:aggregator
   Scenario: CI gate fails the build when a listed health check is red
@@ -42,8 +41,8 @@ Feature: Health Signals
     And a unit JUnit XML result tagged "@FC-012"
     When I run the tool with --features, --unit, and --output
     Then the exit code should be 0
-    And the report should contain "required-chip ok"
-    And the report should contain "required-chip unconfigured"
+    And the report should show a requirement that is "ok"
+    And the report should show a requirement that is "unconfigured"
 
 
   @id:FC-014 @require-unit:cli @require-integration:cli @require-e2e:cli
@@ -52,7 +51,7 @@ Feature: Health Signals
     And a unit JUnit XML result tagged "@FC-001"
     When I run the tool with --features, --unit, and --output
     Then the exit code should be 0
-    And the report should contain "<strong>0/1</strong>"
+    And the report should show 0 of 1 scenarios fully matched
 
   @id:FC-014 @require-unit:cli @require-integration:cli @require-e2e:cli
   Scenario: The config can disable the implicit e2e requirement
@@ -61,7 +60,7 @@ Feature: Health Signals
     And the config disables the default e2e requirement
     When I run the tool with --features, --unit, and --output
     Then the exit code should be 0
-    And the report should contain "<strong>1/1</strong>"
+    And the report should show 1 of 1 scenarios fully matched
 
   @id:FC-014 @require-unit:cli @require-integration:cli @require-e2e:cli
   Scenario: The command line can disable the implicit e2e requirement
@@ -70,4 +69,4 @@ Feature: Health Signals
     And the tool is given the "--no-default-e2e-requirement" flag
     When I run the tool with --features, --unit, and --output
     Then the exit code should be 0
-    And the report should contain "<strong>1/1</strong>"
+    And the report should show 1 of 1 scenarios fully matched

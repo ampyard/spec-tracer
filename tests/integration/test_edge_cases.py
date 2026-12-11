@@ -4,7 +4,7 @@ import sys
 
 import pytest
 
-from conftest import run_tool
+from conftest import completion, load_report, run_tool, scenario_results, scenarios
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -42,12 +42,11 @@ def test_tag_collision_across_features(tag):
     output = base / "report.html"
     result = run_tool(base / "features", output, unit=base / "unit.xml")
     assert result.returncode == 0, result.stderr
-    content = output.read_text(encoding="utf-8")
-    assert "Successful login" in content
-    assert "View profile" in content
-    assert "<strong>unit</strong>" in content
-    assert "<strong>0/2</strong>" in content
-    assert "scenarios fully matched" in content
+    report = load_report(output)
+    by_name = {sc["name"]: sc for sc in scenarios(report)}
+    assert set(by_name) == {"Successful login", "View profile"}
+    assert all({r["layer"] for r in sc["results"]} == {"unit"} for sc in by_name.values())
+    assert completion(report) == (0, 2)
 
 
 @pytest.mark.parametrize("tag", ["@scenario:FC-EDGE-002"])
@@ -57,11 +56,10 @@ def test_tag_collision_within_feature(tag):
     output = base / "report.html"
     result = run_tool(base / "features", output, unit=base / "unit.xml")
     assert result.returncode == 0, result.stderr
-    content = output.read_text(encoding="utf-8")
-    assert "Successful login" in content
-    assert "Failed login" in content
-    assert "<strong>0/2</strong>" in content
-    assert "scenarios fully matched" in content
+    report = load_report(output)
+    assert {sc["name"] for sc in scenarios(report)} == {"Successful login", "Failed login"}
+    assert scenario_results(report) == []
+    assert completion(report) == (0, 2)
 
 
 @pytest.mark.parametrize("tag", ["@scenario:FC-EDGE-003"])
@@ -79,15 +77,13 @@ def test_feature_level_tags_not_inherited(tag):
     output = base / "report.html"
     result = run_tool(base / "features", output, unit=base / "unit.xml")
     assert result.returncode == 0, result.stderr
-    content = output.read_text(encoding="utf-8")
+    report = load_report(output)
     # @id:FC-001 test should link (scenario-level tag via @scenario:FC-001)
-    assert "<strong>unit</strong>" in content
+    assert {r["layer"] for r in scenario_results(report)} == {"unit"}
     # Only the @id:FC-001 scenario exists, but its default e2e requirement is unmet
-    assert "<strong>0/1</strong>" in content
-    assert "scenarios fully matched" in content
+    assert completion(report) == (0, 1)
     # The @FeatureTag test matches no scenario and must be listed as unlinked
-    assert "Unlinked Tests" in content
-    assert "test_feature_tag_@FeatureTag" in content
+    assert any("test_feature_tag_@FeatureTag" in t["name"] for t in report["unlinkedTests"])
 
 
 @pytest.mark.parametrize("tag", ["@scenario:FC-EDGE-004"])
@@ -97,14 +93,12 @@ def test_no_matching_tags_shows_incomplete(tag):
     output = base / "report.html"
     result = run_tool(base / "features", output, unit=base / "unit.xml")
     assert result.returncode == 0, result.stderr
-    content = output.read_text(encoding="utf-8")
-    assert "<strong>0/1</strong>" in content
-    assert "scenarios fully matched" in content
-    # No unit layer pill appears inside the Feature Breakdown tree rows
-    assert '<span class="pill"><strong>unit</strong></span>' not in content
+    report = load_report(output)
+    assert completion(report) == (0, 1)
+    # No unit result links to any scenario in the Feature Breakdown
+    assert scenario_results(report) == []
     # The unmatched result surfaces under Unlinked Tests instead of linking
-    assert "Unlinked Tests" in content
-    assert "test_unrelated_@OTHER-999" in content
+    assert any("test_unrelated_@OTHER-999" in t["name"] for t in report["unlinkedTests"])
 
 
 @pytest.mark.parametrize("tag", ["@scenario:FC-EDGE-005"])
@@ -114,10 +108,10 @@ def test_empty_result_file_produces_zero_tests(tag):
     output = base / "report.html"
     result = run_tool(base / "features", output, unit=base / "unit.xml")
     assert result.returncode == 0, result.stderr
-    content = output.read_text(encoding="utf-8")
-    assert "<strong>0/1</strong>" in content
-    assert "scenarios fully matched" in content
-    assert "<strong>unit</strong>" not in content
+    report = load_report(output)
+    assert completion(report) == (0, 1)
+    assert scenario_results(report) == []
+    assert report["unlinkedTests"] == []
 
 @pytest.mark.parametrize("tag", ["@scenario:FC-EDGE-006"])
 def test_malformed_junit_xml_errors(tag):
@@ -139,6 +133,7 @@ def test_scenario_failed_in_before_scenario_hook_is_not_dropped(tag):
     output = base / "report.html"
     result = run_tool(base / "features", output, e2e=base / "e2e.json")
     assert result.returncode == 0, result.stderr
-    content = output.read_text(encoding="utf-8")
-    assert "Basic DuckDuckGo Search" in content
-    assert "1 failed" in content
+    report = load_report(output)
+    by_name = {sc["name"]: sc for sc in scenarios(report)}
+    failed = [r for r in by_name["Basic DuckDuckGo Search"]["results"] if r["status"] == "failed"]
+    assert len(failed) == 1

@@ -85,10 +85,9 @@
     </a>
 
     <h2 id="shell">The file itself</h2>
-    <p>The report is a single self-contained HTML file. All CSS and JavaScript are inlined. By
-    default the pages are rendered server-side into the markup; with
-    <a href="configuration.html#render"><code>render_mode: "client"</code></a> the report JSON is
-    embedded inline instead and the same pages are built from it in the browser. Either way, the only
+    <p>The report is a single self-contained HTML file. All CSS and JavaScript are inlined. The
+    report JSON is embedded inline and the pages are built from it in the browser (so
+    <a href="configuration.html#render">JavaScript must be enabled</a>). The only
     network request is a monospace webfont from a CDN, which degrades to the system monospace if
     you're offline.</p>
 
@@ -266,27 +265,38 @@
     <p>Search filters the tree by name. Failure stack traces are deliberately <em>not</em> here — they
     live on the Failure Breakdown page so this view stays scannable.</p>
 
-    <h2 id="modules">3½ · Modules <span class="pill new">client mode</span></h2>
-    <p>When your config registers at least one <em>unit/integration</em> modules, a <strong>Modules</strong>
-    page appears next to Feature Breakdown. It splits the same tree one level down: one card per module,
-    showing that module's completion, a unit/integration-only pyramid, and its unlinked count; the worst
-    status (passed / skipped / failed) is shown as a colour stamp on the card.</p>
+    <h2 id="modules">3½ · Modules</h2>
+    <p>When your config registers at least one module (a key under <code>unit</code>, <code>integration</code>
+    or <code>e2e</code>), a <strong>Modules</strong> page appears next to Feature Breakdown. It is a
+    read-only progress report: one card per module, and clicking a card goes nowhere.</p>
+
+    <p>Each card has a <strong>single status</strong> at the top, using the same labels as the Feature
+    Breakdown Result pill — <code>COMPLETE</code> (every declared requirement met, all results passed),
+    <code>FAILING</code> (all met, but a linked result failed) or <code>INCOMPLETE</code> (a requirement is
+    unmet, or a result was skipped). It sits on its own line under the module name. A module that declares
+    nothing shows <code>NO REQUIREMENTS</code>.</p>
+
+    <p>Below the status is one <strong>progress bar per declared layer</strong>. If module <code>a</code> has
+    <code>@require-unit:a</code> on ten scenarios, <code>@require-integration:a</code> on three and
+    <code>@require-e2e:a</code> on one, its card shows three bars — <em>N / 10 met</em> for unit,
+    <em>N / 3 met</em> for integration, <em>N / 1 met</em> for E2E — and a layer the module never declares
+    gets no bar. As everywhere else, "met" is presence-based: a failed-but-present result still fills its
+    requirement (failures are called out under the bar instead). Each layer row also carries its own
+    colour-coded verdict — <code>COMPLETE</code>, <code>INCOMPLETE</code> or <code>FAILING</code>, by the same
+    rule, scoped to that layer — and the bar takes the verdict's colour, so a layer whose tests all pass but
+    which doesn't cover every declaration reads as incomplete (amber), not as a failure (red). Tests discovered under the module that
+    link to no scenario are counted in a footer line.</p>
 
     <figure class="shot">
       <img src="report-modules.png" alt="The Modules page: a grid of per-module cards, each showing declared tests matched, a unit/integration pyramid, unlinked count, and a passed/no-results status pill." loading="lazy">
-      <figcaption>Modules — one card per configured unit/integration module key, this repo's own dogfood config.</figcaption>
+      <figcaption>Modules — one card per configured module key, this repo's own dogfood config.</figcaption>
     </figure>
-
-    <p>Clicking a card deep-links to <code>#/modules/&lt;key&gt;</code> and shows the Feature Breakdown tree
-    <em>scoped to that module</em>: only the selected module's <code>@require-unit</code> /
-    <code>@require-integration</code> chips and unit/integration results survive, so a service team can
-    bookmark their own slice.</p>
 
     <div class="note">
       <strong>What doesn't make the cut</strong>
-      Modules are derived from the <code>unit</code> / <code>integration</code> keys in the config — E2E is
-      fleet-level, not service-level, so it never appears on a module card. The unscoped key <code>""</code>
-      isn't a module either. A report with fewer than two modules simply hides the page entirely.
+      The unscoped key <code>""</code> isn't a module, and requirements without a module
+      (<code>@require-unit</code> with no <code>:module</code>) count toward no card. A requirement naming a module
+      that isn't a config key gets no card at all — the <em>unconfigured modules</em> health check flags it.
     </div>
 
     <h2 id="failures">4 · Failure Breakdown</h2>
@@ -315,10 +325,10 @@
     <h2 id="json">The JSON twin</h2>
     <p>Set <code>output_json</code> and the same data is written as schema-validated JSON alongside the
     HTML. It's built from the same internal model as the HTML renderer, so the two physically cannot
-    disagree. With <code>render_mode: "client"</code> the HTML embeds that exact JSON object itself, so
+    disagree. The HTML embeds that exact JSON object itself, so
     the machine-readable report ships inside the single HTML file even without a separate
-    <code>output_json</code>. The <code>modules</code> key holds the same per-module cards (completion,
-    unit/integration pyramid, unlinked, worst status) that the Modules page renders.</p>
+    <code>output_json</code>. The <code>modules</code> key holds the same per-module cards (status, per-layer
+    required/met counts, unlinked) that the Modules page renders.</p>
 
     <div class="code">
       <div class="code-head"><span>reading the headline number in CI</span><button class="copy-btn" aria-label="Copy to clipboard"><svg class="clip" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><svg class="check" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg></button></div>

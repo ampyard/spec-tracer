@@ -22,7 +22,7 @@ uv run python run_local.py                            # reproduce CI end-to-end,
 uv build                                              # build wheel into dist/
 ```
 
-`tests/integration/test_client_browser.py` executes the client renderer in a real headless browser and needs Playwright's chromium: `uv run playwright install chromium` (CI does `uv run playwright install --with-deps chromium`). The test skips — never fails — when playwright or the browser is missing.
+`tests/integration/test_client_browser.py` drives the page (clicks, typing, DOM checks) in a real headless browser and needs Playwright's chromium: `uv run playwright install chromium` (CI does `uv run playwright install --with-deps chromium`). The test skips — never fails — when playwright or the browser is missing.
 
 There is no test runner other than pytest/behave; no `make`, `nox`, or task-runner config.
 
@@ -38,7 +38,7 @@ Gotchas:
 ## Test layout (important)
 
 - `tests/unit/` — pure unit tests, no subprocess. Import `spec_tracer.*` directly.
-- `tests/integration/` — drive the real CLI by shelling out to `python build_pyramid.py` with a temp config. All of them use `run_tool(...)` from `tests/integration/conftest.py` (that's why they `from conftest import ROOT, run_tool`). They write scratch configs/files under `reports/` and expect `build_pyramid.py` to exist at repo root.
+- `tests/integration/` — drive the real CLI by shelling out to `python build_pyramid.py` with a temp config. All of them use `run_tool(...)` from `tests/integration/conftest.py` (that's why they `from conftest import ROOT, run_tool`). They write scratch configs/files under `reports/` and expect `build_pyramid.py` to exist at repo root. The HTML is built by JavaScript in the browser, so don't substring-match it: assert on the embedded report JSON with `load_report(path)` (plus `scenarios`/`requirements`/`completion` helpers) from the same conftest. Anything about real UI behavior belongs in `test_client_browser.py`, which skips — never fails — when Playwright's chromium is missing.
 - `tests/fixtures/<case>/` — checked-in feature files and result files (`features/`, `unit.xml`, `integration.xml`, `e2e.json`) that both integration tests and the behave suite read. **Do not rename fixture dirs** — `features/steps/coverage_steps.py` hardcodes a tag→fixture-dir map (`TAG_FIXTURES`).
 - `features/` + `features/steps/coverage_steps.py` — behave BDD suite. It is both the tool's end-to-end test suite **and** sample Gherkin input for the dogfood report (`spectracer.config.json` reads `./features`). Scenario ids like `FC-001`, `FC-EDGE-006` must stay in sync between `features/*.feature`, `TAG_FIXTURES`, and the config's module map.
 
@@ -58,8 +58,8 @@ This is the core logic and easy to get subtly wrong:
 - `linker.py` — the `@id`/`@scenario` tag matching (`_scenario_ids`, `_result_scenario_tags`).
 - `aggregator.py` — views, completion stats, layer stats, health checks, unlinked results. Health check keys are `Progress` (note the capital P), `pyramid`, `end_to_end_runtime`, `unlinked`, `unconfigured_modules`; `cli.py` maps config aliases (`progress`/`e2e_runtime`/`unconfigured_modules`) via `FAIL_ON_ALIASES`. `unconfigured_modules` is binary (pass/fail, no amber) and flags a module-scoped `@require-*:module` naming a module that isn't a registered config key — distinct from `missing` (module configured, zero linked results); see `models.requirement_state` and `aggregator.unconfigured_requirements`.
 - `models.py` — `Scenario`, `TestResult`, `ScenarioView`, requirement/completion helpers.
-- `renderers.py` — HTML output (by far the largest file, ~58K). Feature/scenario Result pills (`_rollup_outcome`, #result-labels) are COMPLETE/FAILING/INCOMPLETE and exist in both the Jinja (server) and JS (client) renderers — change both; per-test rows and module cards still use passed/failed/skipped.
-- `report_model.py` — JSON report builder (mirrors `spectracer-report.schema.json`).
+- `renderers.py` — the single static HTML shell: CSS plus the browser-side JS that builds every page from the report JSON embedded in the file (#client-only). Server-side Jinja rendering and the `render_mode` option were removed; `render_mode: "client"` is still accepted as a no-op, any other value is a config error. Feature/scenario Result pills (#result-labels) are COMPLETE/FAILING/INCOMPLETE; the rule lives in JS `outcome()` and in `report_model._rollup_outcome` (which drives module card status) — change both. Per-test rows still use passed/failed/skipped.
+- `report_model.py` — JSON report builder (mirrors `spectracer-report.schema.json`). It always runs: the HTML embeds this exact object, and `output_json` just writes it to a file.
 
 ## Docs site (`docs/`)
 

@@ -139,7 +139,6 @@ spec-tracer --meta build=1234 --meta "run time=2026-10-16T10:00:00Z"</code></pre
 
   <span class="c-fn">"output"</span>:      <span class="c-str">"./report.html"</span>,
   <span class="c-fn">"output_json"</span>: <span class="c-str">"./report.json"</span>,
-  <span class="c-fn">"render_mode"</span>:  <span class="c-str">"server"</span>,
 
   <span class="c-fn">"error_on_failure"</span>: <span class="c-num">false</span>,
   <span class="c-fn">"fail_on"</span>: [<span class="c-str">"pyramid"</span>, <span class="c-str">"e2e_runtime"</span>],
@@ -197,10 +196,6 @@ spec-tracer --meta build=1234 --meta "run time=2026-10-16T10:00:00Z"</code></pre
             <td>Path for the machine-readable JSON report. Omit to skip JSON output entirely (the default). Same create/overwrite semantics as <code>output</code>.</td>
           </tr>
           <tr>
-            <td><code>render_mode</code></td><td>No</td>
-            <td>How the HTML report is rendered. <code>"server"</code> (default) — pages are fully rendered by Python at build time. <code>"client"</code> — the report JSON is embedded inline and a small script builds the same pages in the browser (including the per-module <code>#/modules</code> pages when the config registers at least one unit/integration modules). Any other value is a config error. See <a href="#render">Client-side rendering</a>.</td>
-          </tr>
-          <tr>
             <td><code>error_on_failure</code></td><td>No</td>
             <td>If <code>true</code>, exit <code>1</code> when any collected test result is a failure. Default <code>false</code>.</td>
           </tr>
@@ -219,7 +214,7 @@ spec-tracer --meta build=1234 --meta "run time=2026-10-16T10:00:00Z"</code></pre
           <tr>
             <td><code>ui.tabs</code></td><td>No</td>
             <td>Opt-in visibility of the optional tabs. Accepted boolean keys: <code>dashboard</code>,
-            <code>pyramid</code>, <code>modules</code> (client render mode only, and still needs at least one
+            <code>pyramid</code>, <code>modules</code> (needs at least one
             module), <code>failures</code>, <code>unlinked</code>. <strong>Every tab defaults to
             <code>false</code></strong> &mdash; by default the report shows only Feature Breakdown, which is
             always shown. Set a key to <code>true</code> to enable that tab. The Dashboard's links to disabled
@@ -381,41 +376,31 @@ spec-tracer --meta build=1234 --meta "run time=2026-10-16T10:00:00Z"</code></pre
     week's" — script it against <code>output_json</code> rather than parsing HTML. See
     <a href="ci-cd.html#gating">CI/CD recipes</a>.</p>
 
-    <h2 id="render">Client-side rendering</h2>
-    <p>By default the HTML is a static, server-rendered document — Python writes the finished pages
-    into the file, so it displays even with JavaScript disabled. With <code>"render_mode": "client"</code>
-    the output file instead embeds the report JSON in a <code>&lt;script type="application/json"&gt;</code>
-    block and a small script builds the same pages from it in the browser. Client mode is also where the
-    per-module pages appear: with at least one <code>unit</code>/<code>integration</code> module keys, a
-    <strong>Modules</strong> page (one card per module) and scoped <code>#/modules/&lt;key&gt;</code>
-    trees are rendered. See the <a href="report.html#modules">report tour</a>.</p>
+    <h2 id="render">How the page is rendered</h2>
+    <p>The output file embeds the report JSON in a <code>&lt;script type="application/json"&gt;</code>
+    block, and a small inlined script builds every page from it in the browser. The embedded JSON is
+    byte-for-byte the same object <code>output_json</code> would write, so the single HTML file carries both
+    the machine-readable report and its rendered pages — no separate file needed.</p>
 
-    <div class="grid-2">
-      <div class="card">
-        <span class="card-mark good">✓</span>
-        <h3>Server rendering (<code>"server"</code>, default)</h3>
-        <ul>
-          <li>Finished HTML — works everywhere, survives archiving and emailing.</li>
-          <li>Larger file; every route, filter, and sort is baked into the markup.</li>
-        </ul>
-      </div>
-      <div class="card">
-        <span class="card-mark good">✓</span>
-        <h3>Client rendering (<code>"client"</code>)</h3>
-        <ul>
-          <li>Smaller single file that still carries the full machine-readable report.</li>
-          <li>Embedded JSON is byte-for-byte the same object <code>output_json</code> would write — no
-          separate file needed.</li>
-        </ul>
-      </div>
+    <div class="note">
+      <strong>It needs JavaScript</strong>
+      Earlier versions had a <code>render_mode</code> key with a server-rendered default that worked with
+      JavaScript disabled. That mode is gone. <code>"render_mode": "client"</code> is still accepted (and
+      ignored) so existing configs keep working; <code>"server"</code> is now a config error. If the file
+      is opened somewhere that blocks scripts (some CI report viewers apply a strict Content-Security-Policy),
+      you'll see a short note instead of the report — download the file, or read <code>output_json</code>.
     </div>
 
     <div class="note">
       <strong>The file stays self-contained</strong>
-      Client mode inlines the report data as <code>\uXXXX</code>-escaped JSON, so a failure message that
+      The report data is inlined as <code>\uXXXX</code>-escaped JSON, so a failure message that
       contains <code>&lt;/script&gt;</code> cannot break out of the data block — open the file from
-      disk, email it, or ship it through CI exactly like the server-rendered version.
+      disk, email it, or ship it through CI as a single file.
     </div>
+
+    <p>With at least one module key under <code>unit</code>, <code>integration</code> or <code>e2e</code>
+    (and <code>ui.tabs.modules</code> on), a <strong>Modules</strong> page shows one read-only progress card per
+    module. See the <a href="report.html#modules">report tour</a>.</p>
 
     <h2 id="json">The JSON report</h2>
     <p>Setting <code>output_json</code> writes a second file alongside the HTML, built from the exact
@@ -438,7 +423,7 @@ spec-tracer --meta build=1234 --meta "run time=2026-10-16T10:00:00Z"</code></pre
           <tr><td><code>summary.health</code></td><td>A single worst-of rollup: <code>green</code> / <code>amber</code> / <code>red</code>, plus a <code>reasons[]</code> array carrying each non-passing check's message.</td></tr>
           <tr><td><code>features[].scenarios[].results[]</code></td><td>Every linked result, with <code>module</code>, <code>duration</code> (milliseconds), <code>steps[]</code> (Cucumber steps when the source result was JSON), and <code>failureMessage</code> <strong>omitted rather than null</strong> when unavailable. Requirement satisfaction sits under <code>requirements[]</code>, whose entries carry <code>unconfigured: true</code> when a module-scoped requirement names a module that isn't a registered config key — omitted entirely otherwise, so existing consumers checking only <code>satisfied</code> keep working unchanged.</td></tr>
           <tr><td><code>unlinkedTests[]</code></td><td>The same orphaned results the HTML report lists, now with each result's <code>status</code> and <code>duration</code> (milliseconds).</td></tr>
-          <tr><td><code>modules[]</code></td><td>One entry per configured <em>unit/integration</em> module key (unscoped <code>""</code> excluded, E2E never included), carrying that module's completion, a unit/integration-only pyramid, its unlinked count, and a rolled-up <code>worst</code> status (<code>passed</code> / <code>skipped</code> / <code>failed</code> / <code>none</code>). Powers the Modules page (#36).</td></tr>
+          <tr><td><code>modules[]</code></td><td>One entry per configured module key (unit/integration/e2e; unscoped <code>""</code> excluded), carrying a rolled-up <code>status</code> (<code>complete</code> / <code>failing</code> / <code>incomplete</code> / <code>none</code>), a <code>layers[]</code> list with a per-layer <code>status</code> and <code>required</code>/<code>met</code> counts for each layer the module declares, and its unlinked count. Powers the Modules page (#module-cards).</td></tr>
           <tr><td><code>metadata</code></td><td>The merged run metadata (config <code>metadata</code> plus <code>--meta</code> pairs, CLI wins) as string key/value pairs. An empty object when none were supplied.</td></tr>
           <tr><td><code>config</code></td><td>A verbatim echo of the resolved config, for provenance if the JSON is archived away from the repo.</td></tr>
         </tbody>

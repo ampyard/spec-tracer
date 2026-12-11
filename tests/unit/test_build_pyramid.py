@@ -5,7 +5,7 @@ import pytest
 
 from spec_tracer.parsers import FeatureParser, JunitParser, CucumberParser
 from spec_tracer.models import TestResult
-from spec_tracer.renderers import _required_status
+from spec_tracer.report_model import _requirements
 from spec_tracer.cli import (
     _collect_and_parse_e2e_results,
     _collect_and_parse_features,
@@ -299,10 +299,8 @@ def test_require_layer_status_missing_e2e(tmp_path):
     scenario = _parse_feature_file(FIXTURES / "missing_required_layer" / "features" / "login.feature")[0]
     unit_result = TestResult(layer="unit", name="test", tags=["@scenario:FC-005"], status="passed")
     view = ScenarioView(scenario=scenario, linked_results=[unit_result])
-    status = _required_status(view)
-    assert "unit [OK]" in status
-    assert "e2e [MISSING]" in status
-    assert "integration" not in status
+    reqs = {r["layer"]: r["satisfied"] for r in _requirements(view)}
+    assert reqs == {"unit": True, "e2e": False}
 
 
 def test_collect_and_parse_features_returns_path_relative_to_base_dir(tmp_path):

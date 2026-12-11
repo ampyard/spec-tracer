@@ -1,14 +1,14 @@
-from collections import defaultdict
 from typing import Dict, List, Set
 
 from spec_tracer.linker import _scenario_ids, result_matches_any_id
 from spec_tracer.models import Scenario, ScenarioView, TestResult
-from spec_tracer.models import completion_fraction, completion_ratio
+from spec_tracer.models import completion_fraction
 
 
 class ReportAggregator:
 
     LAYER_ORDER = ["e2e", "integration", "unit"]
+    MIN_TIER_WIDTH_PCT = 28
 
     @staticmethod
     def build_views(
@@ -52,33 +52,6 @@ class ReportAggregator:
         }
 
     @staticmethod
-    def feature_breakdown(views: List[ScenarioView]) -> List[dict]:
-        features: Dict[str, List[ScenarioView]] = defaultdict(list)
-        for view in views:
-            features[view.scenario.feature].append(view)
-
-        breakdown: List[dict] = []
-        for feature_name, feature_views in sorted(features.items()):
-            feature_complete = sum(1 for v in feature_views if v.is_complete)
-            feature_total = len(feature_views)
-            feature_pct = int(round((feature_complete / feature_total * 100) if feature_total else 0))
-            satisfied = sum(completion_fraction(v)[0] for v in feature_views)
-            required = sum(completion_fraction(v)[1] for v in feature_views)
-            completion_pct = int(round((satisfied / required * 100) if required else 0))
-            breakdown.append({
-                "name": feature_name,
-                "complete": feature_complete,
-                "total": feature_total,
-                "percentage": feature_pct,
-                "satisfied": satisfied,
-                "required": required,
-                "completion_pct": completion_pct,
-            })
-        return breakdown
-
-    MIN_TIER_WIDTH_PCT = 28
-
-    @staticmethod
     def layer_stats(views: List[ScenarioView]) -> List[dict]:
         linked_results = [result for view in views for result in view.linked_results]
         metrics: List[dict] = []
@@ -110,26 +83,6 @@ class ReportAggregator:
             share = (metric["count"] / max_count * 100) if max_count else 0
             metric["width_pct"] = round(max(share, ReportAggregator.MIN_TIER_WIDTH_PCT if metric["count"] else 0), 1)
         return metrics
-
-    @staticmethod
-    def failure_breakdown(views: List[ScenarioView]) -> List[dict]:
-        features: Dict[str, List[ScenarioView]] = defaultdict(list)
-        for view in views:
-            if any(result.status == "failed" for result in view.linked_results):
-                features[view.scenario.feature].append(view)
-
-        breakdown: List[dict] = []
-        for feature_name, feature_views in sorted(features.items()):
-            scenarios = []
-            for view in feature_views:
-                failed_results = [r for r in view.linked_results if r.status == "failed"]
-                scenarios.append({"view": view, "failed_results": failed_results})
-            breakdown.append({
-                "name": feature_name,
-                "scenarios": scenarios,
-                "failed_count": sum(len(s["failed_results"]) for s in scenarios),
-            })
-        return breakdown
 
     @staticmethod
     def unconfigured_requirements(scenarios: List[Scenario], known_modules: Dict[str, Set[str]]) -> List[dict]:

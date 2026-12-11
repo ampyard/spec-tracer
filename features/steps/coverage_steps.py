@@ -1,4 +1,5 @@
 import json
+import re
 import subprocess
 import sys
 import uuid
@@ -193,12 +194,56 @@ def step_report_contains(context, text):
     assert text in content, f"Expected {text!r} in report"
 
 
+def _embedded_report(context) -> dict:
+    """The report JSON embedded in the generated HTML (#client-only).
+
+    The page builds its DOM in the browser from this object, so it is what
+    these steps assert on.
+    """
+    html = context.output_path.read_text(encoding="utf-8")
+    match = re.search(r'<script type="application/json" id="report-data">(.*?)</script>', html, re.S)
+    assert match, "Report has no embedded report-data block"
+    return json.loads(match.group(1))
+
+
+def _scenarios(report: dict) -> list:
+    return [s for f in report["features"] for s in f["scenarios"]]
+
+
 @then('the report should list the unlinked test "{name}"')
 def step_report_lists_unlinked_test(context, name):
-    """The named unlinked test appears in the Unlinked Tests section."""
-    content = context.output_path.read_text(encoding="utf-8")
-    assert "Unlinked Tests" in content, "Report is missing the Unlinked Tests section"
-    assert name in content, f"Expected unlinked test {name!r} to be listed"
+    """The named unlinked test appears in the report's unlinked tests."""
+    unlinked = _embedded_report(context)["unlinkedTests"]
+    assert any(name in t["name"] for t in unlinked), f"Expected unlinked test {name!r} to be listed, got {unlinked}"
+
+
+@then("the report should show {tested:d} of {total:d} scenarios fully matched")
+def step_report_scenarios_fully_matched(context, tested, total):
+    completion = _embedded_report(context)["summary"]["completion"]
+    assert (completion["tested"], completion["total"]) == (tested, total), completion
+
+
+@then('the report should link a "{layer}" result to a scenario')
+def step_report_links_layer_result(context, layer):
+    layers = {r["layer"] for s in _scenarios(_embedded_report(context)) for r in s["results"]}
+    assert layer in layers, f"No {layer} result is linked to a scenario (linked layers: {sorted(layers)})"
+
+
+@then('the report should include a "{status}" test result')
+def step_report_includes_status(context, status):
+    statuses = {r["status"] for s in _scenarios(_embedded_report(context)) for r in s["results"]}
+    assert status in statuses, f"No {status} test result in the report (found: {sorted(statuses)})"
+
+
+@then('the report should show a requirement that is "{state}"')
+def step_report_shows_requirement_state(context, state):
+    reqs = [r for s in _scenarios(_embedded_report(context)) for r in s["requirements"]]
+    matching = {
+        "ok": [r for r in reqs if r["satisfied"]],
+        "unconfigured": [r for r in reqs if r.get("unconfigured")],
+        "missing": [r for r in reqs if not r["satisfied"] and not r.get("unconfigured")],
+    }[state]
+    assert matching, f"No {state} requirement in the report: {reqs}"
 
 
 @then("the JSON report file should exist")

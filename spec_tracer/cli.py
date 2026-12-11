@@ -106,10 +106,12 @@ def _load_config(path: Path) -> dict:
         raise ValueError(
             f"Config key 'default_e2e_requirement' must be a boolean, got: {config['default_e2e_requirement']!r}"
         )
-    render_mode = config.get("render_mode", "server")
-    if render_mode not in ("server", "client"):
+    # #client-only: server-side rendering was removed. "client" is still
+    # accepted (a no-op) so existing configs keep working; anything else is an error.
+    if config.get("render_mode", "client") != "client":
         raise ValueError(
-            f"Config key 'render_mode' must be 'server' or 'client', got: {render_mode!r}"
+            "Config key 'render_mode' has been removed: reports are always rendered in the browser "
+            f"(only 'client' is accepted), got: {config['render_mode']!r}"
         )
     ui = config.get("ui", {})
     if not isinstance(ui, dict):
@@ -133,12 +135,6 @@ def _load_config(path: Path) -> dict:
     if bad_values:
         raise ValueError(f"Config key 'metadata' values must be scalars, got: {bad_values}")
     return config
-
-
-def _resolved_ui_tabs(config: dict) -> dict:
-    """Resolve the ``ui.tabs`` visibility config to its full defaulted form (#tabs-opt-in)."""
-    tabs = config.get("ui", {}).get("tabs", {})
-    return {name: tabs.get(name, False) for name in OPTIONAL_TABS}
 
 
 def _failing_gated_checks(health_checks: dict, fail_on: List[str]) -> List[str]:
@@ -290,9 +286,7 @@ def main(argv: List[str] | None = None) -> int:
     links = ResultLinker.link(scenarios, results)
     views = ReportAggregator.build_views(scenarios, links)
     stats = ReportAggregator.completion_stats(views)
-    breakdown = ReportAggregator.feature_breakdown(views)
     layer_stats = ReportAggregator.layer_stats(views)
-    failed_results = [result for result in results if result.status == "failed"]
     unlinked_results = ReportAggregator.unlinked_results(scenarios, results)
     health_check_config = config.get("health_checks", {})
     health_checks = ReportAggregator.health_checks(
@@ -306,44 +300,23 @@ def main(argv: List[str] | None = None) -> int:
         e2e_duration_amber_seconds=health_check_config.get("e2e_duration_amber_seconds", 600),
         e2e_duration_red_seconds=health_check_config.get("e2e_duration_red_seconds", 1800),
     )
-    failure_breakdown = ReportAggregator.failure_breakdown(views)
 
-    render_mode = config.get("render_mode", "server")
-    needs_report_json = bool(config.get("output_json")) or render_mode == "client"
-    report = None
-    if needs_report_json:
-        report = build_report(
-            config,
-            views,
-            stats,
-            layer_stats,
-            health_checks,
-            unlinked_results,
-            feature_files=feature_files,
-            known_modules=known_modules,
-        )
-        if config.get("output_json"):
-            output_json_path = Path(config["output_json"])
-            output_json_path.parent.mkdir(parents=True, exist_ok=True)
-            output_json_path.write_text(json.dumps(report, indent=2), encoding="utf-8")
-
-    renderer = HtmlRenderer()
-    html = renderer.render(
+    report = build_report(
+        config,
         views,
         stats,
-        breakdown,
-        layer_stats=layer_stats,
-        health_checks=health_checks,
-        failed_results=failed_results,
-        unlinked_results=unlinked_results,
-        failure_breakdown=failure_breakdown,
-        logo_data_uri=_load_logo(config_path.parent),
+        layer_stats,
+        health_checks,
+        unlinked_results,
+        feature_files=feature_files,
         known_modules=known_modules,
-        render_mode=render_mode,
-        json_report=report,
-        ui_tabs=_resolved_ui_tabs(config),
-        metadata=metadata,
     )
+    if config.get("output_json"):
+        output_json_path = Path(config["output_json"])
+        output_json_path.parent.mkdir(parents=True, exist_ok=True)
+        output_json_path.write_text(json.dumps(report, indent=2), encoding="utf-8")
+
+    html = HtmlRenderer().render(report, logo_data_uri=_load_logo(config_path.parent))
 
     output_path = Path(config["output"])
     output_path.parent.mkdir(parents=True, exist_ok=True)

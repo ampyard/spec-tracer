@@ -24,9 +24,9 @@ jobs:
         run: uv sync --group dev
 
       - name: Install Playwright chromium browser
-        # Required by tests/integration/test_client_browser.py (client/server
-        # render parity check). Installed but not the pip packages — those come
-        # with --group dev above.
+        # Required by tests/integration/test_client_browser.py (drives the
+        # report page in a real browser). Installed but not the pip packages —
+        # those come with --group dev above.
         run: uv run playwright install --with-deps chromium
 
       - name: Create reports directory

@@ -6,7 +6,6 @@ readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
   "behave-modern-html-report>=2.2.2",
-  "Jinja2>=3.1",
   "pytest-html>=4.2.0",
 ]
 [project.scripts]

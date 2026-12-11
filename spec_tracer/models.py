@@ -54,12 +54,6 @@ def completion_fraction(view) -> tuple:
     return satisfied, total
 
 
-def completion_ratio(view) -> float:
-    """Presence-based completion as a 0..1 ratio (avg child completion basis)."""
-    satisfied, total = completion_fraction(view)
-    return satisfied / total
-
-
 def worst_outcome(view) -> Optional[str]:
     """Worst result outcome across a scenario's linked results.
 

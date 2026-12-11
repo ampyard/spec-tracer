@@ -252,7 +252,7 @@
       <span class="eyebrow">The output</span>
       <h2>One HTML file you can email, archive, or attach to a build</h2>
       <p>All CSS and JS inlined — the only network request is a monospace font that degrades to a
-      system fallback. Five sections, all searchable, all offline — six with client mode's per-module
+      system fallback. Five sections, all searchable, all offline — six with the per-module
       Modules page.</p>
     </div>
 
@@ -290,13 +290,13 @@
       <div class="card">
         <span class="card-mark integration">{ }</span>
         <h3>JSON twin</h3>
-        <p>Set <code>output_json</code> and get the same data as schema-validated JSON, built from the same model so the two can't drift — or let <code>render_mode: "client"</code> embed it directly inside the single HTML file.</p>
+        <p>Set <code>output_json</code> and get the same data as schema-validated JSON, built from the same model so the two can't drift — and the HTML file embeds that same JSON, so one file carries both.</p>
       </div>
       <div class="card">
         <span class="card-mark">▦</span>
-        <h3>Modules <span class="pill new" style="margin-left:6px">client mode</span></h3>
-        <p>With at least one configured unit/integration modules, a per-module card and a scoped
-        <code>#/modules/&lt;key&gt;</code> tree let a service team bookmark just their own slice.</p>
+        <h3>Modules</h3>
+        <p>With at least one configured module, a per-module card shows a COMPLETE / FAILING / INCOMPLETE
+        status and a progress bar per declared layer, so a service team sees at a glance what is still missing.</p>
       </div>
     </div>
 

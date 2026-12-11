@@ -1,4 +1,5 @@
 import json
+import re
 import subprocess
 import sys
 import uuid
@@ -43,3 +44,33 @@ def run_tool(features, output, unit=None, integration=None, e2e=None, **extra):
         )
     finally:
         config_path.unlink(missing_ok=True)
+
+
+def load_report(html_path):
+    """The report dict embedded in a generated HTML file (#client-only).
+
+    The page builds its DOM in the browser from this JSON, so it is the
+    authoritative thing to assert on without a browser.
+    """
+    html = Path(html_path).read_text(encoding="utf-8")
+    match = re.search(r'<script type="application/json" id="report-data">(.*?)</script>', html, re.S)
+    assert match is not None, "no report-data script block found"
+    return json.loads(match.group(1))
+
+
+def scenarios(report):
+    return [s for f in report["features"] for s in f["scenarios"]]
+
+
+def scenario_results(report):
+    return [r for s in scenarios(report) for r in s["results"]]
+
+
+def requirements(report):
+    return [r for s in scenarios(report) for r in s["requirements"]]
+
+
+def completion(report):
+    """``(tested, total)`` — the "N/M scenarios fully matched" tile."""
+    c = report["summary"]["completion"]
+    return c["tested"], c["total"]

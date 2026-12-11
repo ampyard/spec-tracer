@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from conftest import run_tool
+from conftest import completion, load_report, run_tool, scenarios
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -18,16 +18,11 @@ def test_cli_generates_coverage_report(tag):
     assert result.returncode == 0, result.stderr
     assert OUTPUT.exists()
 
-    content = OUTPUT.read_text(encoding="utf-8")
-    assert "Overview" in content
-    assert "Successful login with valid credentials" in content
-    assert "<strong>1/1</strong>" in content
-    assert "scenarios fully matched" in content
-    assert "tests passed" in content
-    assert 'href="#/failures"' in content
-    import re
-    m = re.search(r"<strong>(\d+)/(\d+)</strong>\s*<span>tests passed", content)
-    assert m, "hero tests-passed card missing its N/M count"
-    passed, total = int(m.group(1)), int(m.group(2))
+    report = load_report(OUTPUT)
+    assert [sc["name"] for sc in scenarios(report)] == ["Successful login with valid credentials"]
+    assert completion(report) == (1, 1)
+    # The hero "tests passed" tile is derived from these per-layer counts.
+    layers = report["summary"]["layerStats"]
+    total = sum(l["count"] for l in layers)
     assert total > 0
-    assert passed == total - int(re.search(r"(\d+) failed", content).group(1))
+    assert sum(l["passed"] for l in layers) == total - sum(l["failed"] for l in layers) - sum(l["skipped"] for l in layers)

@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from conftest import run_tool
+from conftest import completion, load_report, requirements, run_tool, scenarios
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -19,13 +19,8 @@ def test_cli_flags_missing_required_layer(tag):
     assert result.returncode == 0, result.stderr
     assert OUTPUT.exists()
 
-    content = OUTPUT.read_text(encoding="utf-8")
-    assert "Overview" in content
-    assert "Report flags missing e2e layer" in content
-    assert "<strong>0/1</strong>" in content
-    assert "scenarios fully matched" in content
-    assert "Required" in content
-    assert "unit" in content
-    assert "e2e" in content
-    assert "required-chip ok" in content
-    assert "required-chip missing" in content
+    report = load_report(OUTPUT)
+    assert [sc["name"] for sc in scenarios(report)] == ["Report flags missing e2e layer"]
+    assert completion(report) == (0, 1)
+    reqs = {r["layer"]: r["satisfied"] for r in requirements(report)}
+    assert reqs == {"unit": True, "e2e": False}

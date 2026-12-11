@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from conftest import run_tool
+from conftest import completion, load_report, run_tool, scenario_results, scenarios
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -18,10 +18,9 @@ def test_cli_links_unit_results(tag):
     assert result.returncode == 0, result.stderr
     assert OUTPUT.exists()
 
-    content = OUTPUT.read_text(encoding="utf-8")
-    assert "Overview" in content
-    assert "Successful login with valid credentials" in content
-    assert "<strong>0/1</strong>" in content
-    assert "scenarios fully matched" in content
-    assert "<strong>unit</strong>" in content
-    assert "@scenario:FC-001" in content
+    report = load_report(OUTPUT)
+    assert [sc["name"] for sc in scenarios(report)] == ["Successful login with valid credentials"]
+    assert completion(report) == (0, 1)
+    results = scenario_results(report)
+    assert {r["layer"] for r in results} == {"unit"}
+    assert any("@scenario:FC-001" in r["name"] for r in results)

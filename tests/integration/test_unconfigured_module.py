@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from conftest import run_tool
+from conftest import load_report, requirements, run_tool
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -20,10 +20,11 @@ def test_cli_flags_unconfigured_module_distinctly_from_missing(tag):
     assert result.returncode == 0, result.stderr
     assert OUTPUT.exists()
 
-    content = OUTPUT.read_text(encoding="utf-8")
-    assert "required-chip ok" in content
-    assert "required-chip unconfigured" in content
-    assert "required-chip missing" not in content
+    reqs = requirements(load_report(OUTPUT))
+    assert any(r["satisfied"] for r in reqs)
+    assert any(r.get("unconfigured") for r in reqs)
+    # The unknown module is flagged as unconfigured, not as a plain missing requirement.
+    assert not [r for r in reqs if not r["satisfied"] and not r.get("unconfigured")]
 
 
 @pytest.mark.parametrize("tag", ["@scenario:FC-012"])

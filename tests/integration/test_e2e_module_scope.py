@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from conftest import run_tool
+from conftest import load_report, requirements, run_tool
 
 ROOT = Path(__file__).resolve().parents[2]
 FIXTURES = ROOT / "tests" / "fixtures" / "module_scope"
@@ -18,9 +18,8 @@ def test_e2e_module_match_marks_requirement_ok(tag, tmp_path):
         e2e={"parsers": [FIXTURES / "parsers_e2e.json"]},
     )
     assert result.returncode == 0, result.stderr
-    content = output.read_text(encoding="utf-8")
-    assert "required-chip ok" in content
-    assert "e2e" in content
+    reqs = requirements(load_report(output))
+    assert [r for r in reqs if r["layer"] == "e2e" and r["satisfied"]]
 
 
 @pytest.mark.parametrize("tag", ["@scenario:FC-007"])
@@ -35,6 +34,6 @@ def test_e2e_module_mismatch_marks_requirement_unconfigured(tag, tmp_path):
         e2e={"other": [FIXTURES / "other_e2e.json"]},
     )
     assert result.returncode == 0, result.stderr
-    content = output.read_text(encoding="utf-8")
-    assert "required-chip unconfigured" in content
-    assert "required-chip missing" not in content
+    reqs = requirements(load_report(output))
+    assert [r for r in reqs if r.get("unconfigured")]
+    assert not [r for r in reqs if not r["satisfied"] and not r.get("unconfigured")]

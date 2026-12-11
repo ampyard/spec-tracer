@@ -12,7 +12,6 @@ from spec_tracer.cli import (
     _parse_args,
     _relative_feature_path,
     _resolved_metadata,
-    _resolved_ui_tabs,
     main,
 )
 
@@ -204,21 +203,15 @@ def test_failing_gated_checks_flags_multiple_failing_listed_checks(tag):
 
 
 @pytest.mark.parametrize("tag", ["@scenario:FC-011"])
-def test_load_config_defaults_render_mode_to_server(tag, tmp_path):
-    path = _write_config(tmp_path)
-    config = _load_config(path)
-    assert config.get("render_mode", "server") == "server"
-
-
-@pytest.mark.parametrize("tag", ["@scenario:FC-011"])
-def test_load_config_accepts_client_render_mode(tag, tmp_path):
+def test_load_config_accepts_legacy_client_render_mode(tag, tmp_path):
     path = _write_config(tmp_path, render_mode="client")
     assert _load_config(path)["render_mode"] == "client"
 
 
+@pytest.mark.parametrize("mode", ["server", "magic"])
 @pytest.mark.parametrize("tag", ["@scenario:FC-011"])
-def test_load_config_rejects_unknown_render_mode(tag, tmp_path):
-    path = _write_config(tmp_path, render_mode="magic")
+def test_load_config_rejects_removed_render_modes(tag, mode, tmp_path):
+    path = _write_config(tmp_path, render_mode=mode)
     with pytest.raises(ValueError, match="render_mode"):
         _load_config(path)
 
@@ -232,7 +225,6 @@ def test_main_client_render_embeds_json_without_output_json(tag, tmp_path, capsy
             {
                 "features": [str(ROOT / "features")],
                 "output": str(output),
-                "render_mode": "client",
             }
         ),
         encoding="utf-8",
@@ -254,22 +246,21 @@ _ALL_HIDDEN = {name: False for name in ("dashboard", "pyramid", "modules", "fail
 def test_load_config_defaults_ui_tabs_to_hidden(tag, tmp_path):
     path = _write_config(tmp_path)
     config = _load_config(path)
-    assert _resolved_ui_tabs(config) == _ALL_HIDDEN
+    # Absent ui.tabs stays absent: the page treats every optional tab as hidden (#tabs-opt-in).
+    assert config.get("ui", {}).get("tabs", {}) == {}
 
 
 @pytest.mark.parametrize("tag", ["@scenario:FC-011"])
 def test_load_config_accepts_enabling_pyramid_tab(tag, tmp_path):
     path = _write_config(tmp_path, ui={"tabs": {"pyramid": True}})
-    config = _load_config(path)
-    assert _resolved_ui_tabs(config) == {**_ALL_HIDDEN, "pyramid": True}
+    assert _load_config(path)["ui"]["tabs"] == {"pyramid": True}
 
 
 @pytest.mark.parametrize("tag", ["@scenario:FC-011"])
 def test_load_config_accepts_enabling_every_optional_tab(tag, tmp_path):
     tabs = {name: True for name in _ALL_HIDDEN}
     path = _write_config(tmp_path, ui={"tabs": tabs})
-    config = _load_config(path)
-    assert _resolved_ui_tabs(config) == tabs
+    assert _load_config(path)["ui"]["tabs"] == tabs
 
 
 def test_resolved_metadata_cli_overrides_config():
@@ -324,7 +315,9 @@ def test_main_embeds_metadata_in_html_and_json(tmp_path):
     assert main([str(path), "--meta", "build=2", "--meta", "branch=main"]) == 0
     assert json.loads(out_json.read_text(encoding="utf-8"))["metadata"] == {"build": "2", "branch": "main"}
     html = out.read_text(encoding="utf-8")
-    assert 'id="run-metadata"' in html and "<strong>branch</strong>main" in html
+    # The strip is built in the browser from the embedded report JSON.
+    assert 'id="run-metadata"' in html
+    assert '"branch": "main"' in html
 
 
 @pytest.mark.parametrize("tag", ["@scenario:FC-011"])

@@ -361,7 +361,7 @@ def test_config_is_echoed_verbatim(tag):
 def test_schema_version_and_generated_at_present(tag):
     report = _build([])
 
-    assert report["schemaVersion"] == "4"
+    assert report["schemaVersion"] == "5"
     assert report["generatedAt"].endswith("Z")
 
 
@@ -480,12 +480,60 @@ def test_modules_lists_configured_unit_integration_keys_sorted(tag):
 
 
 @pytest.mark.parametrize("tag", ["@scenario:FC-018"])
-def test_modules_summary_card_counts_for_module(tag):
+def test_modules_card_reports_required_and_met_per_declared_layer(tag):
     config = {
         "features": ["./features"],
         "output": "./out.html",
-        "unit": {"auth": ["./u.xml"], "billing": ["./u.xml"]},
+        "unit": {"auth": ["./u.xml"]},
+        "integration": {"auth": ["./i.xml"]},
+        "e2e": {"auth": ["./e.json"]},
     }
+    views = [
+        _view(
+            "F",
+            "S1",
+            required_layers=[RequiredLayer("unit", module="auth"), RequiredLayer("e2e", module="auth")],
+            results=[TestResult(layer="unit", name="a1", module="auth")],
+        ),
+        _view("F", "S2", required_layers=[RequiredLayer("unit", module="auth")], results=[]),
+        _view(
+            "F",
+            "S3",
+            required_layers=[RequiredLayer("integration", module="auth")],
+            results=[TestResult(layer="integration", name="i1", module="auth")],
+        ),
+    ]
+
+    report = _build(views, config=config)
+
+    card = report["modules"][0]
+    assert card["key"] == "auth"
+    by_layer = {l["layer"]: l for l in card["layers"]}
+    assert [l["layer"] for l in card["layers"]] == ["unit", "integration", "e2e"]
+    assert (by_layer["unit"]["required"], by_layer["unit"]["met"]) == (2, 1)
+    assert (by_layer["integration"]["required"], by_layer["integration"]["met"]) == (1, 1)
+    assert (by_layer["e2e"]["required"], by_layer["e2e"]["met"]) == (1, 0)
+    assert card["status"] == "incomplete"
+
+
+@pytest.mark.parametrize("tag", ["@scenario:FC-018"])
+def test_modules_card_lists_only_declared_layers(tag):
+    config = {
+        "features": ["./features"],
+        "output": "./out.html",
+        "unit": {"auth": ["./u.xml"]},
+        "integration": {"auth": ["./i.xml"]},
+    }
+    views = [_view("F", "S1", required_layers=[RequiredLayer("unit", module="auth")], results=[])]
+
+    report = _build(views, config=config)
+
+    assert [l["layer"] for l in report["modules"][0]["layers"]] == ["unit"]
+
+
+@pytest.mark.parametrize("tag", ["@scenario:FC-018"])
+def test_modules_status_complete_when_all_met_and_passing(tag):
+    config = {"features": ["./features"], "output": "./out.html", "unit": {"auth": ["./u.xml"]}}
     views = [
         _view(
             "F",
@@ -493,32 +541,15 @@ def test_modules_summary_card_counts_for_module(tag):
             required_layers=[RequiredLayer("unit", module="auth")],
             results=[TestResult(layer="unit", name="a1", module="auth")],
         ),
-        _view(
-            "F",
-            "S2",
-            required_layers=[RequiredLayer("unit", module="auth")],
-            results=[],
-        ),
-        _view(
-            "F",
-            "S3",
-            required_layers=[RequiredLayer("unit", module="billing")],
-            results=[TestResult(layer="unit", name="b1", module="billing")],
-        ),
     ]
 
     report = _build(views, config=config)
 
-    by_key = {m["key"]: m for m in report["modules"]}
-    assert by_key["auth"]["completion"] == {"tested": 1, "total": 2, "pct": 50}
-    assert by_key["auth"]["pyramid"]["unit"]["count"] == 1
-    assert by_key["auth"]["pyramid"]["integration"]["count"] == 0
-    assert by_key["auth"]["worst"] == "passed"
-    assert by_key["billing"]["completion"] == {"tested": 1, "total": 1, "pct": 100}
+    assert report["modules"][0]["status"] == "complete"
 
 
 @pytest.mark.parametrize("tag", ["@scenario:FC-018"])
-def test_modules_worst_signal_from_failed_module_result(tag):
+def test_modules_status_failing_when_met_but_result_failed(tag):
     config = {"features": ["./features"], "output": "./out.html", "unit": {"auth": ["./u.xml"]}}
     views = [
         _view(
@@ -531,35 +562,65 @@ def test_modules_worst_signal_from_failed_module_result(tag):
 
     report = _build(views, config=config)
 
-    assert report["modules"][0]["worst"] == "failed"
+    card = report["modules"][0]
+    # A failed-but-present result still fills the requirement (presence-based).
+    assert card["layers"][0]["met"] == 1
+    assert card["layers"][0]["failed"] == 1
+    assert card["status"] == "failing"
 
 
 @pytest.mark.parametrize("tag", ["@scenario:FC-018"])
-def test_modules_pyramid_counts_only_module_results_not_e2e(tag):
+def test_modules_status_incomplete_when_unmet_and_failures_stay_visible(tag):
+    config = {"features": ["./features"], "output": "./out.html", "unit": {"auth": ["./u.xml"]}}
+    views = [
+        _view(
+            "F",
+            "S1",
+            required_layers=[RequiredLayer("unit", module="auth")],
+            results=[TestResult(layer="unit", name="a1", status="failed", module="auth")],
+        ),
+        _view("F", "S2", required_layers=[RequiredLayer("unit", module="auth")], results=[]),
+    ]
+
+    report = _build(views, config=config)
+
+    card = report["modules"][0]
+    assert card["status"] == "incomplete"
+    assert card["failed"] == 1
+
+
+@pytest.mark.parametrize("tag", ["@scenario:FC-018"])
+def test_modules_status_none_when_module_declares_nothing(tag):
+    config = {"features": ["./features"], "output": "./out.html", "unit": {"auth": ["./u.xml"]}}
+
+    report = _build([], config=config)
+
+    card = report["modules"][0]
+    assert card["status"] == "none"
+    assert card["layers"] == []
+
+
+@pytest.mark.parametrize("tag", ["@scenario:FC-018"])
+def test_modules_requirements_scoped_to_their_own_module(tag):
     config = {
         "features": ["./features"],
         "output": "./out.html",
-        "unit": {"auth": ["./u.xml"]},
-        "e2e": {"auth": ["./e.json"]},
+        "unit": {"auth": ["./u.xml"], "billing": ["./u.xml"]},
     }
     views = [
         _view(
             "F",
             "S1",
-            required_layers=[RequiredLayer("e2e", module="auth")],
-            results=[
-                TestResult(layer="e2e", name="e1", module="auth"),
-                TestResult(layer="unit", name="a1", module="auth"),
-            ],
+            required_layers=[RequiredLayer("unit", module="auth")],
+            results=[TestResult(layer="unit", name="b1", module="billing")],
         ),
     ]
 
     report = _build(views, config=config)
 
-    # e2e is fleet-level — it never shows up on a module's unit/integration pyramid.
-    module = report["modules"][0]
-    assert module["pyramid"]["unit"]["count"] == 1
-    assert module["pyramid"]["integration"]["count"] == 0
+    by_key = {m["key"]: m for m in report["modules"]}
+    assert by_key["auth"]["layers"][0]["met"] == 0
+    assert by_key["billing"]["layers"] == []
 
 
 @pytest.mark.parametrize("tag", ["@scenario:FC-018"])

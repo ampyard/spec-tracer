@@ -47,7 +47,7 @@ def test_client_render_embeds_valid_report_json(tag, tmp_path):
     report = _extract_report_data(html)
     Draft7Validator(SCHEMA).validate(report)
 
-    assert report["schemaVersion"] == "4"
+    assert report["schemaVersion"] == "5"
     assert report["summary"]["completion"]["total"] == 1
     feature = report["features"][0]
     assert feature["name"] == "User Login"
@@ -78,7 +78,7 @@ def test_client_render_escapes_script_closers_in_results(tag, tmp_path):
     assert match is not None
     assert "</script>" not in match.group(1)
     report = json.loads(match.group(1))
-    assert report["schemaVersion"] == "4"
+    assert report["schemaVersion"] == "5"
 
 
 @pytest.mark.parametrize("tag", ["@scenario:FC-011"])
@@ -99,14 +99,16 @@ def test_client_render_requires_no_output_json(tag, tmp_path):
 
 
 @pytest.mark.parametrize("tag", ["@scenario:FC-011"])
-def test_client_render_rejects_unknown_render_mode(tag, tmp_path):
+@pytest.mark.parametrize("mode", ["server", "magic"])
+def test_render_mode_other_than_client_is_rejected(tag, mode, tmp_path):
+    """Server rendering was removed (#client-only): only the legacy "client" value is accepted."""
     output = tmp_path / "report.html"
 
     result = run_tool(
         FC001_FEATURES,
         output,
         unit=FC001_UNIT,
-        render_mode="magic",
+        render_mode=mode,
     )
 
     assert result.returncode == 1
@@ -166,7 +168,8 @@ def test_client_render_module_pages_embedded_json(tag, tmp_path):
 
     keys = [m["key"] for m in report["modules"]]
     assert keys == ["other", "parsers"]
-    assert report["modules"][1]["completion"]["total"] >= 1
+    assert report["modules"][1]["layers"], "parsers declares at least one requirement"
+    assert all(l["required"] >= l["met"] for m in report["modules"] for l in m["layers"])
 
     # Multi-module config => the Modules tab is active client-side.
     assert "const HAS_MODULES = SHOW_MODULES && MODULES.length >= 1;" in html

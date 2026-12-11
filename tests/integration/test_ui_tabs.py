@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from conftest import ROOT, run_tool
+from conftest import ROOT, load_report, run_tool
 
 
 @pytest.fixture
@@ -53,38 +53,11 @@ def _unit_xml(workdir: Path) -> Path:
     return path
 
 
-_TABS = {
-    "dashboard": ("/", "Dashboard"),
-    "pyramid": ("/pyramid", "Test Pyramid"),
-    "failures": ("/failures", "Failure Breakdown"),
-    "unlinked": ("/unlinked", "Unlinked Tests"),
-}
-
-
-def _nav(route, label):
-    return f'data-route="{route}" href="#{route}">{label}</a>'
-
-
-@pytest.mark.parametrize("tag", ["@scenario:FC-011"])
-def test_default_config_shows_only_feature_breakdown_in_server_html(tag, workdir):
-    result = run_tool(
-        _feature_dir(workdir), workdir / "report.html", unit=_unit_xml(workdir),
-        render_mode="server", ui={"tabs": {}},
-    )
-
-    assert result.returncode == 0, result.stdout
-    html = (workdir / "report.html").read_text(encoding="utf-8")
-    assert _nav("/features", "Feature Breakdown") in html
-    for route, label in _TABS.values():
-        assert _nav(route, label) not in html
-    assert 'const DEFAULT_ROUTE = "/features";' in html
-
-
 @pytest.mark.parametrize("tag", ["@scenario:FC-011"])
 def test_default_config_embeds_no_enabled_tabs_in_client_html(tag, workdir):
     result = run_tool(
         _feature_dir(workdir), workdir / "report.html", unit=_unit_xml(workdir),
-        render_mode="client", ui={"tabs": {}},
+        ui={"tabs": {}},
     )
 
     assert result.returncode == 0, result.stdout
@@ -93,22 +66,8 @@ def test_default_config_embeds_no_enabled_tabs_in_client_html(tag, workdir):
     assert '"tabs": {}' in html
 
 
-@pytest.mark.parametrize("name", list(_TABS))
 @pytest.mark.parametrize("tag", ["@scenario:FC-011"])
-def test_enabling_a_tab_shows_its_nav_link_in_server_html(tag, name, workdir):
-    result = run_tool(
-        _feature_dir(workdir), workdir / "report.html", unit=_unit_xml(workdir),
-        render_mode="server", ui={"tabs": {name: True}},
-    )
-
-    assert result.returncode == 0, result.stdout
-    html = (workdir / "report.html").read_text(encoding="utf-8")
-    for other, (route, label) in _TABS.items():
-        assert (_nav(route, label) in html) == (other == name)
-
-
-@pytest.mark.parametrize("render_mode", ["server", "client"])
-def test_metadata_is_rendered_separately_from_cli_and_config(render_mode, workdir):
+def test_metadata_is_embedded_separately_from_cli_and_config(tag, workdir):
     import json
     import subprocess
     import sys
@@ -117,7 +76,6 @@ def test_metadata_is_rendered_separately_from_cli_and_config(render_mode, workdi
         "features": [str(_feature_dir(workdir))],
         "output": str(workdir / "report.html"),
         "output_json": str(workdir / "report.json"),
-        "render_mode": render_mode,
         "metadata": {"build": "1", "env": "<ci>"},
     }
     config_path = workdir / "config.json"
@@ -132,6 +90,5 @@ def test_metadata_is_rendered_separately_from_cli_and_config(render_mode, workdi
     assert report["metadata"] == {"build": "77", "env": "<ci>", "run": "2026-10-16"}
     html = (workdir / "report.html").read_text(encoding="utf-8")
     assert 'id="run-metadata"' in html
-    if render_mode == "server":
-        assert "<strong>build</strong>77" in html
-        assert "<strong>env</strong>&lt;ci&gt;" in html
+    # The strip is built from the embedded metadata, so the values travel in the JSON.
+    assert load_report(workdir / "report.html")["metadata"] == report["metadata"]

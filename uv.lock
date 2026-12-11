@@ -1,9 +1,9 @@
 version = 1
-revision = 3
+revision = 5
 requires-python = ">=3.12"
 
 [options]
-exclude-newer = "2026-09-13T05:52:01.5181067Z"
+exclude-newer = "0001-01-01T00:00:00Z" # This has no effect and is included for backwards compatibility when using relative exclude-newer values.
 exclude-newer-span = "P10D"
 
 [[package]]
@@ -493,7 +493,7 @@ wheels = [
 
 [[package]]
 name = "spec-tracer"
-version = "1.1.0"
+version = "1.6.0"
 source = { editable = "." }
 dependencies = [
     { name = "behave-modern-html-report" },

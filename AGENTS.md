@@ -19,6 +19,7 @@ uv run pytest tests/integration/test_fail_on.py       # a single test file
 uv run behave features/                               # the repo's own BDD suite (behave)
 uv run python build_pyramid.py                        # run the CLI on this repo's dogfood config
 uv run python run_local.py                            # reproduce CI end-to-end, see below
+uv run python make_screenshots.py                    # regenerate docs/report-*.png from reports/spectracer-report.html (run run_local.py first)
 uv build                                              # build wheel into dist/
 ```
 
@@ -68,6 +69,7 @@ This is the core logic and easy to get subtly wrong:
 - `docs/getting-started.html`, `docs/workflow.html` — step-by-step walkthroughs; they contain worked examples that go stale the same way `README.md` examples do.
 - `docs/configuration.html` — config file shape/keys.
 - `docs/architecture.html` — module/pipeline description (mirrors "Module boundaries" above).
+- `docs/report-*.png` — screenshots of the dogfood report; regenerate with `make_screenshots.py`. The `docs/index.html` hero mock-up and `docs/report.html` alt texts/prose quote their numbers, so update those too.
 - `docs/report.html`, `docs/troubleshooting.html`, `docs/ci-cd.html`, `docs/index.html` — report contents, common failure modes, CI recipes, marketing copy; update if the change touches what these describe.
 
 Treat `docs/` the same way you'd treat `README.md`/`AGENTS.md` when they mention the same thing — a change here that isn't reflected there is an incomplete change, not an optional follow-up.

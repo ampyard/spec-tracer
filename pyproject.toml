@@ -18,6 +18,10 @@ dev = [
   "jsonschema>=4.23",
   "playwright>=1.44",
 ]
+[tool.uv]
+# Ignore releases newer than 10 days (supply-chain guard); keeps uv.lock stable across machines.
+exclude-newer = "10 days"
+
 [tool.setuptools.packages.find]
 exclude = ["features*", "reports*"]
 
